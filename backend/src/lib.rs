@@ -541,9 +541,22 @@ forward! {
 /// The Email Applet page's own calls (it is in the lowest class and reaches
 /// Core only through its methods): each is one `mail.*` op row, with the
 /// command's own arguments.
+/// The page's call carries the selection (`resourceId`, as every caller sends
+/// it); the op takes its identity from the invocation, and refuses a
+/// `resourceId` the invocation does not hold. A page method forwards only the
+/// command's own arguments.
+fn without_identity(mut params: Value) -> Value {
+    if let Some(object) = params.as_object_mut() {
+        for key in ["resourceId", "appletId", "manifestId"] {
+            object.remove(key);
+        }
+    }
+    params
+}
+
 macro_rules! page_ops {
     ($($name:ident => $verb:literal),* $(,)?) => {
-        $(fn $name(ctx: &Ctx, params: Value) -> R { Ok(ctx.op(concat!("mail.", $verb), params)?) })*
+        $(fn $name(ctx: &Ctx, params: Value) -> R { Ok(ctx.op(concat!("mail.", $verb), without_identity(params))?) })*
     };
 }
 

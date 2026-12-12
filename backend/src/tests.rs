@@ -180,3 +180,12 @@ fn an_unbound_call_must_name_its_account() {
     // getOverview keeps "every account" without a Resource.
     assert!(handler("getOverview").unwrap()(&ctx(), json!({})).is_ok());
 }
+
+#[test]
+fn page_forwarders_drop_the_selection() {
+    let forwarded = super::without_identity(serde_json::json!({
+        "active": true, "resourceId": "r-1", "appletId": "@rightplace/email", "manifestId": "@rightplace/email"
+    }));
+    assert_eq!(forwarded, serde_json::json!({ "active": true }));
+    assert_eq!(super::without_identity(serde_json::Value::Null), serde_json::Value::Null);
+}
