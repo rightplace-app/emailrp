@@ -14,6 +14,8 @@ import { addressBoundElsewhere, beginConnect, endConnect } from "./lib/accountBi
 
 export default function AddEmailView({ ctx }: { ctx: AppletCtx }) {
   const [name, setName] = useState("");
+  // The name follows the email address until the user types a name of their own.
+  const [nameEdited, setNameEdited] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   // The modal sizes itself to the form (each tab has a different height).
@@ -27,6 +29,20 @@ export default function AddEmailView({ ctx }: { ctx: AppletCtx }) {
     observer.observe(el);
     return () => observer.disconnect();
   }, [ctx]);
+
+  // The frame grows to the form (setHeight above), so only the modal scrolls, at its
+  // outer edge; a scrollbar of the frame's own would sit inside the modal.
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const before = [html.style.overflow, body.style.overflow];
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = before[0];
+      body.style.overflow = before[1];
+    };
+  }, []);
 
   // Keep the account reconcile of open Email pages in this frame away from the new account.
   useEffect(() => {
@@ -72,14 +88,20 @@ export default function AddEmailView({ ctx }: { ctx: AppletCtx }) {
         variant="add"
         onConnected={onConnected}
         checkAddress={checkAddress}
-        header={
+        onEmailChange={(address) => {
+          if (!nameEdited) setName(address.trim());
+        }}
+        afterEmail={
           <div className="comp-email-add-view__name">
             <label className="comp-email-add-view__label font-medium block mb-1">Name</label>
             <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="The email address if empty"
+              onChange={(e) => {
+                setName(e.target.value);
+                setNameEdited(e.target.value.trim() !== "");
+              }}
+              placeholder="Same as the email address"
               className="comp-email-add-view__input w-full px-3 py-2 rounded-md bg-foreground/[0.04] border border-border/50 outline-none focus:border-primary/50 placeholder:opacity-70"
             />
           </div>

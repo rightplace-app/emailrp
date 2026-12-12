@@ -51,9 +51,10 @@ export function mount(container: HTMLElement, _ctx: MountCtxLike): MountReturn {
     : _ctx.tabPath === "add"
       ? createElement(AddEmailView, { ctx: _ctx })
       : createElement(EmailAppletRoot, { ctx: _ctx });
-  void loadPreferences(_ctx).finally(() => {
-    root.render(createElement(ConfirmProvider, null, createElement(ToastProvider, null, page)));
-  });
+  const render = () => root.render(createElement(ConfirmProvider, null, createElement(ToastProvider, null, page)));
+  // The Add view needs no mail preferences; render it at once so the modal does not wait.
+  if (_ctx.tabPath === "add") render();
+  else void loadPreferences(_ctx).finally(render);
 
   return {
     unmount: () => {

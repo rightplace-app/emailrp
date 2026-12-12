@@ -25,8 +25,10 @@ interface ConnectEmailAccountProps {
   checkAddress?: (address: string) => Promise<void>;
   /** `add`: inside the Add modal (no page title, no centering). */
   variant?: "page" | "add";
-  /** Shown above the tabs (the Add view's name field). */
-  header?: React.ReactNode;
+  /** Shown under the email address (the Add view's name field). */
+  afterEmail?: React.ReactNode;
+  /** Told every change of the email address. */
+  onEmailChange?: (email: string) => void;
 }
 
 type Method = "gmail" | "google-client" | "custom";
@@ -54,7 +56,8 @@ export default function ConnectEmailAccount({
   fixedAddress = null,
   checkAddress,
   variant = "page",
-  header,
+  afterEmail,
+  onEmailChange,
 }: ConnectEmailAccountProps) {
   const addAccount = useEmailStore((s) => s.addAccount);
   const [method, setMethod] = useState<Method>("gmail");
@@ -138,11 +141,26 @@ export default function ConnectEmailAccount({
   async function handleGoogleClient(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    const typed = email.trim();
+    if (!typed) return;
+    try {
+      await checkAddress?.(typed);
+    } catch (err: any) {
+      setError(connectErrorMessage(err));
+      return;
+    }
     const account = (await googleConnect({
       accountId: null,
       ownClient: { clientId: clientId.trim(), clientSecret: clientSecret.trim() },
     })) as Account | null;
     if (!account) return; // cancelled, timed out or failed (oauthError is set on failure)
+    if (account.email.trim().toLowerCase() !== typed.toLowerCase()) {
+      // Remove the account just made, unless another Email Applet holds that address.
+      const heldElsewhere = await Promise.resolve(checkAddress?.(account.email)).then(() => false, () => true);
+      if (!heldElsewhere) await useEmailStore.getState().removeAccount(account.id).catch(() => {});
+      setError(`You signed in to Google as ${account.email}, not ${typed}.`);
+      return;
+    }
     await useEmailStore.getState().loadAccounts();
     try {
       await onConnected(account);
@@ -159,8 +177,11 @@ export default function ConnectEmailAccount({
       <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
         type="email"
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder={method === "gmail" ? "you@gmail.com" : "you@example.com"}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          onEmailChange?.(e.target.value);
+        }}
+        placeholder={method === "custom" ? "you@example.com" : "you@gmail.com"}
         className={`${inputClass} comp-add-email-modal__input--email`}
         readOnly={!!fixedAddress}
         required
@@ -211,7 +232,8 @@ export default function ConnectEmailAccount({
             {fixedAddress ? `Connect ${fixedAddress} on this device` : "Connect an email account"}
           </h2>
         )}
-        {header}
+        {emailField}
+        {afterEmail}
 
         <SegmentedToggle<Method>
           className="comp-email-connect__methods"
@@ -252,7 +274,6 @@ export default function ConnectEmailAccount({
                 The page needs 2-Step Verification turned on in your Google Account.
               </p>
             </div>
-            {emailField}
             <div className="comp-add-email-modal__field comp-add-email-modal__field--password">
               <label className="comp-add-email-modal__label font-medium block mb-1">App password</label>
               <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
@@ -304,7 +325,7 @@ export default function ConnectEmailAccount({
               )}
               <button
                 type="submit"
-                disabled={oauthLoading || !clientId.trim() || !clientSecret.trim()}
+                disabled={oauthLoading || !email.trim() || !clientId.trim() || !clientSecret.trim()}
                 className="comp-add-email-modal__oauth flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground font-medium hover:opacity-90 disabled:opacity-70"
               >
                 {oauthLoading && <Loader2 size={12} className="animate-spin" />}
@@ -316,7 +337,6 @@ export default function ConnectEmailAccount({
 
         {method === "custom" && (
           <form className="comp-add-email-modal__form comp-email-connect__custom flex flex-col gap-3" onSubmit={handlePasswordSubmit}>
-            {emailField}
             <div className="comp-add-email-modal__field comp-add-email-modal__field--password">
               <label className="comp-add-email-modal__label font-medium block mb-1">Password</label>
               <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
