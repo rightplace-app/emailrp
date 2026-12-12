@@ -18,9 +18,9 @@ import {
   useResize,
   useConfirm,
   SegmentedToggle,
-  SafeIframe,
 } from "@rightplace/ui";
 import { emailCtx } from "./lib/host";
+import EmailHtmlBody from "./EmailHtmlBody";
 
 const openUrl = async (url: string) => { await emailCtx().sdk.openExternal?.(url); };
 import { useEmailStore, type Message, type MessageBody, type Attachment, type AttachmentPart, type Tag } from "./stores/emailStore";
@@ -1847,14 +1847,12 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
   );
 }
 
-// ── Email body (SafeIframe) ──────────────────────────────────────
+// ── Email body ───────────────────────────────────────────────────
 //
-// The Email page runs in the isolation frame (a sandbox without
-// allow-same-origin), so a nested srcdoc frame is unreachable and its height
-// cannot be read (WebKit: "Sandbox access violation"). SafeIframe, the UI
-// kit's reader, rebuilds the body from an allow-list in a shadow root there
-// and reports its height. Remote images go through the host's remote-media
-// cache for this Email Applet's Resource.
+// The message's own HTML in a shadow root (EmailHtmlBody): a nested frame is
+// unreachable in the isolation frame, and the allow-list reader kept too
+// little of an email's layout. Remote images go through the host's
+// remote-media cache for this Email Applet's Resource.
 
 function EmailBodyView({
   body,
@@ -1878,15 +1876,17 @@ function EmailBodyView({
     }).catch(() => null);
     return !signal.aborted && r?.status === "ok" && r.local_url ? r.local_url : null;
   }, []);
+  const onOpenLink = useCallback((url: string) => {
+    openUrl(url).catch((err) => console.error("[email] open link failed:", err));
+  }, []);
   return (
-    <SafeIframe
+    <EmailHtmlBody
       className={className}
       title={title}
       html={html}
+      isDark={isDark}
       resolveImage={resolveImage}
-      fitContent
-      appearance={isDark ? "host" : "source"}
-      onOpenLink={(url) => { openUrl(url).catch((err) => console.error("[email] open link failed:", err)); }}
+      onOpenLink={onOpenLink}
     />
   );
 }
@@ -1897,7 +1897,7 @@ function EmailBodyView({
 function SingleMessageIframe({ body, isDark }: { body: MessageBody | null; isDark: boolean }) {
   return (
     <EmailBodyView
-      className="comp-email-message-viewer__body block w-full px-6 py-5"
+      className="comp-email-message-viewer__body block w-full"
       title="Email body"
       body={body}
       isDark={isDark}
@@ -3173,7 +3173,7 @@ function ThreadCodePanel({
 function CalendarBodyIframe({ body, isDark }: { body: MessageBody | null; isDark: boolean }) {
   return (
     <EmailBodyView
-      className="comp-email-calendar-view__body-frame block w-full px-6 py-5"
+      className="comp-email-calendar-view__body-frame block w-full"
       title="Email body"
       body={body}
       isDark={isDark}
