@@ -1,34 +1,32 @@
 // Connect screen of an Email Applet that has no account yet
 // (one-account-per-applet design 3.3). Copied from
 // `../settings/AddEmailAccountModal.tsx` (2026-12-11) and edited: rendered in
-// the page instead of a modal; Gmail signs in with the user's own Google
-// client (own-google-client design 3.5); the result goes to `onConnected`,
-// which binds it to this Applet.
+// the page instead of a modal; Gmail connects with an app password over
+// IMAP (owner, 2026-12-11: no Google sign-in button); the result goes to
+// `onConnected`, which binds it to this Applet.
 import { useState } from "react";
 import { invoke } from "./lib/host";
-import { Loader2, Mail, CheckCircle2, XCircle, PlugZap, Info } from "lucide-react";
+import { Loader2, Mail, CheckCircle2, XCircle, PlugZap, Info, ExternalLink } from "lucide-react";
 import { SiGmail } from "react-icons/si";
-import { Input, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@rightplace/ui";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@rightplace/ui";
 import { useEmailStore, type AddAccountInput, type Account } from "./stores/emailStore";
-import { useGoogleOAuthConnect } from "../settings/useGoogleOAuthConnect";
+import { emailCtx } from "./lib/host";
 import { connectErrorMessage } from "./lib/connectErrors";
 
 interface ConnectEmailAccountProps {
   /** Called with the connected account; the caller binds it to the Applet. */
   onConnected: (account: Account) => Promise<void>;
-  /** Reconnect an existing account (its address is fixed). */
-  reconnectAccountId?: number | null;
   /** The address this Applet is bound to, when it has no account on this device. */
   fixedAddress?: string | null;
   /** Throws when the address may not be connected here (bound to another Email Applet). */
   checkAddress?: (address: string) => Promise<void>;
 }
 
-const GOOGLE_CLIENT_GUIDE =
-  "In Google Cloud console: create a project, enable the Gmail API, set up the OAuth consent screen " +
-  "(user type Personal if offered; otherwise External with yourself as a test user, and Google then " +
-  "asks you to sign in again every 7 days), then create an OAuth client of type Desktop app and copy " +
-  "its client ID and secret here.";
+/** Google's page where a user with 2-Step Verification creates an app password. */
+const GOOGLE_APP_PASSWORDS_URL = "https://myaccount.google.com/apppasswords";
+const GMAIL_APP_PASSWORD_HELP =
+  "Gmail does not accept your Google password here. Turn on 2-Step Verification in your Google Account, " +
+  "then create an app password and paste its 16 characters.";
 
 interface ProviderPreset {
   label: string;
@@ -39,18 +37,21 @@ interface ProviderPreset {
   smtpHost: string;
   smtpPort: number;
   smtpSecurity: string;
+  /** One short line under the label. */
+  hint: string;
 }
 
 const PROVIDERS: ProviderPreset[] = [
   {
     label: "Gmail",
     provider: "gmail",
+    hint: "App password",
     imapHost: "imap.gmail.com",
     imapPort: 993,
-    imapSecurity: "ssl",
+    imapSecurity: "tls",
     smtpHost: "smtp.gmail.com",
     smtpPort: 465,
-    smtpSecurity: "ssl",
+    smtpSecurity: "tls",
   },
   // TODO: re-enable when ready
   // {
@@ -58,7 +59,7 @@ const PROVIDERS: ProviderPreset[] = [
   //   provider: "outlook",
   //   imapHost: "outlook.office365.com",
   //   imapPort: 993,
-  //   imapSecurity: "ssl",
+  //   imapSecurity: "tls",
   //   smtpHost: "smtp.office365.com",
   //   smtpPort: 587,
   //   smtpSecurity: "starttls",
@@ -68,46 +69,43 @@ const PROVIDERS: ProviderPreset[] = [
   //   provider: "yahoo",
   //   imapHost: "imap.mail.yahoo.com",
   //   imapPort: 993,
-  //   imapSecurity: "ssl",
+  //   imapSecurity: "tls",
   //   smtpHost: "smtp.mail.yahoo.com",
   //   smtpPort: 465,
-  //   smtpSecurity: "ssl",
+  //   smtpSecurity: "tls",
   // },
   {
-    label: "Custom IMAP",
+    label: "Other email (IMAP)",
     provider: "custom",
+    hint: "Server, user name and password",
     imapHost: "",
     imapPort: 993,
-    imapSecurity: "ssl",
+    imapSecurity: "tls",
     smtpHost: "",
     smtpPort: 465,
-    smtpSecurity: "ssl",
+    smtpSecurity: "tls",
   },
 ];
 
 export default function ConnectEmailAccount({
   onConnected,
-  reconnectAccountId = null,
   fixedAddress = null,
   checkAddress,
 }: ConnectEmailAccountProps) {
   const addAccount = useEmailStore((s) => s.addAccount);
   const [step, setStep] = useState<"provider" | "credentials">("provider");
   const [selectedProvider, setSelectedProvider] = useState<ProviderPreset | null>(null);
-  const [clientId, setClientId] = useState("");
-  const [clientSecret, setClientSecret] = useState("");
 
   const [email, setEmail] = useState(fixedAddress ?? "");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [imapHost, setImapHost] = useState("");
   const [imapPort, setImapPort] = useState(993);
-  const [imapSecurity, setImapSecurity] = useState("ssl");
+  const [imapSecurity, setImapSecurity] = useState("tls");
   const [smtpHost, setSmtpHost] = useState("");
   const [smtpPort, setSmtpPort] = useState(587);
-  const [smtpSecurity, setSmtpSecurity] = useState("ssl");
+  const [smtpSecurity, setSmtpSecurity] = useState("tls");
   const [submitting, setSubmitting] = useState(false);
-  const { loading: oauthLoading, error: oauthError, connect: googleConnect, cancel: cancelOAuth } = useGoogleOAuthConnect();
   const [error, setError] = useState("");
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; steps: { step: string; ok: boolean; error?: string; count?: number; mailboxes?: string[] }[] } | null>(null);
@@ -141,21 +139,6 @@ export default function ConnectEmailAccount({
     setSmtpPort(preset.smtpPort);
     setSmtpSecurity(preset.smtpSecurity);
     setStep("credentials");
-  }
-
-  async function handleGoogleOAuth() {
-    setError("");
-    const account = (await googleConnect({
-      accountId: reconnectAccountId,
-      ownClient: { clientId: clientId.trim(), clientSecret: clientSecret.trim() },
-    })) as Account | null;
-    if (!account) return; // cancelled / timed out / failed (oauthError is set on failure)
-    await useEmailStore.getState().loadAccounts();
-    try {
-      await onConnected(account);
-    } catch (err: any) {
-      setError(connectErrorMessage(err));
-    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -206,57 +189,7 @@ export default function ConnectEmailAccount({
 
       {step === "provider" ? (
         <div className="comp-email-connect__body flex flex-col gap-3">
-          <div className="comp-email-connect__google-client flex flex-col gap-2">
-            <Input
-              className="comp-email-connect__google-client-id"
-              value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
-              placeholder="Google client ID"
-            />
-            <Input
-              className="comp-email-connect__google-client-secret"
-              type="password"
-              value={clientSecret}
-              onChange={(e) => setClientSecret(e.target.value)}
-              placeholder="Google client secret"
-            />
-            <p className="comp-email-connect__google-client-help flex items-center gap-1.5 opacity-70">
-              Use a Desktop app client from your Google Cloud project
-              <span title={GOOGLE_CLIENT_GUIDE} aria-label={GOOGLE_CLIENT_GUIDE} className="comp-email-connect__google-client-guide inline-flex">
-                <Info size={13} />
-              </span>
-            </p>
-          </div>
-
-          <button
-            onClick={handleGoogleOAuth}
-            disabled={oauthLoading || !clientId.trim() || !clientSecret.trim()}
-            className="comp-add-email-modal__oauth flex items-center justify-center gap-2 w-full px-3 py-2.5 rounded-md border border-border/50 hover:bg-foreground/5 font-medium disabled:opacity-70"
-          >
-            {oauthLoading ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <SiGmail size={14} />
-            )}
-            {oauthLoading ? "Connecting…" : "Sign in with Google"}
-          </button>
-
-          {oauthLoading && (
-            <button
-              type="button"
-              onClick={cancelOAuth}
-              className="comp-add-email-modal__oauth-cancel w-full px-3 py-1.5 rounded-md text-foreground/70 hover:text-foreground hover:bg-foreground/5"
-            >
-              Cancel
-            </button>
-          )}
-
-          <div className="comp-add-email-modal__divider flex items-center gap-3">
-            <div className="comp-add-email-modal__divider-line flex-1 border-t border-border/30" />
-            <span className="comp-add-email-modal__divider-label opacity-70">or use app password</span>
-            <div className="comp-add-email-modal__divider-line flex-1 border-t border-border/30" />
-          </div>
-
+          <p className="comp-email-connect__provider-hint opacity-70">Choose your email service</p>
           <div className="comp-add-email-modal__providers flex flex-col gap-1.5">
             {PROVIDERS.map((preset) => (
               <button
@@ -265,14 +198,17 @@ export default function ConnectEmailAccount({
                 className="comp-add-email-modal__provider flex items-center gap-3 w-full px-3 py-2.5 rounded-md border border-border/50 hover:bg-foreground/5 text-left"
               >
                 {preset.provider === "gmail" ? <SiGmail size={14} /> : <Mail size={14} className="comp-add-email-modal__provider-icon opacity-70" />}
-                <span className="comp-add-email-modal__provider-label font-medium">{preset.label}</span>
+                <span className="comp-add-email-modal__provider-text flex flex-col">
+                  <span className="comp-add-email-modal__provider-label font-medium">{preset.label}</span>
+                  <span className="comp-add-email-modal__provider-hint opacity-70">{preset.hint}</span>
+                </span>
               </button>
             ))}
           </div>
 
-          {(error || oauthError) && (
+          {error && (
             <div className="comp-add-email-modal__error px-3 py-2 rounded-md bg-red-500/10 border border-red-500/20 text-red-400">
-              {error || connectErrorMessage(oauthError)}
+              {error}
             </div>
           )}
         </div>
@@ -327,13 +263,22 @@ export default function ConnectEmailAccount({
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="App password or account password"
+                placeholder={selectedProvider?.provider === "gmail" ? "App password (16 characters)" : "Password"}
                 className="comp-add-email-modal__input comp-add-email-modal__input--password w-full px-3 py-2 rounded-md bg-foreground/[0.04] border border-border/50 outline-none focus:border-primary/50 placeholder:opacity-70"
                 required
               />
               {selectedProvider?.provider === "gmail" && (
-                <p className="comp-add-email-modal__password-hint mt-1 opacity-70">
-                  For Gmail, use an app password from your Google Account settings.
+                <p className="comp-add-email-modal__password-hint mt-1 flex items-center gap-1.5 opacity-70">
+                  <button
+                    type="button"
+                    onClick={() => { void emailCtx().sdk.openExternal?.(GOOGLE_APP_PASSWORDS_URL); }}
+                    className="comp-add-email-modal__app-password-link inline-flex items-center gap-1 underline"
+                  >
+                    Create an app password <ExternalLink size={12} />
+                  </button>
+                  <span title={GMAIL_APP_PASSWORD_HELP} aria-label={GMAIL_APP_PASSWORD_HELP} className="comp-add-email-modal__app-password-info inline-flex">
+                    <Info size={13} />
+                  </span>
                 </p>
               )}
             </div>
@@ -354,7 +299,7 @@ export default function ConnectEmailAccount({
                     <Select value={imapSecurity} onValueChange={setImapSecurity}>
                       <SelectTrigger className="comp-add-email-modal__security-select w-28 h-[38px]"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="ssl">SSL/TLS</SelectItem>
+                        <SelectItem value="tls">SSL/TLS</SelectItem>
                         <SelectItem value="starttls">StartTLS</SelectItem>
                         <SelectItem value="none">None</SelectItem>
                       </SelectContent>
@@ -375,7 +320,7 @@ export default function ConnectEmailAccount({
                     <Select value={smtpSecurity} onValueChange={setSmtpSecurity}>
                       <SelectTrigger className="comp-add-email-modal__security-select w-28 h-[38px]"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="ssl">SSL/TLS</SelectItem>
+                        <SelectItem value="tls">SSL/TLS</SelectItem>
                         <SelectItem value="starttls">StartTLS</SelectItem>
                         <SelectItem value="none">None</SelectItem>
                       </SelectContent>
@@ -403,7 +348,7 @@ export default function ConnectEmailAccount({
                       <div key={i} className="comp-add-email-modal__test-step flex items-center gap-1.5">
                         {s.ok ? <CheckCircle2 size={12} className="text-green-400 shrink-0" /> : <XCircle size={12} className="text-red-400 shrink-0" />}
                         <span className="comp-add-email-modal__test-step-name opacity-70">{s.step}</span>
-                        {s.error && <span className="comp-add-email-modal__test-step-error text-red-400 truncate">— {s.error}</span>}
+                        {s.error && <span className="comp-add-email-modal__test-step-error text-red-400 break-words min-w-0" title={s.error}>— {connectErrorMessage(s.error)}</span>}
                         {s.step === "list_mailboxes" && s.ok && <span className="comp-add-email-modal__test-step-count opacity-70">— {s.count} mailboxes</span>}
                       </div>
                     ))}

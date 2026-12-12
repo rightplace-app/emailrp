@@ -8,6 +8,12 @@ const MESSAGES: Record<string, string> = {
   GOOGLE_OWN_CLIENT_WRONG_TYPE: "Create the client as a Desktop app.",
   GOOGLE_OWN_CLIENT_GMAIL_API_DISABLED: "Enable the Gmail API in your Google Cloud project, then try again.",
   EMAIL_ACCOUNT_ALREADY_CONNECTED: "This address is already connected in another Email Applet.",
+  // Gmail's IMAP answer to an account password when 2-Step Verification is on.
+  "Application-specific password required":
+    "Gmail needs an app password, not your Google password. Turn on 2-Step Verification, then create an app password.",
+  // Gmail's IMAP answer to a wrong password or app password.
+  "Invalid credentials": "The email address or password is wrong.",
+  AUTHENTICATIONFAILED: "The email address or password is wrong.",
 };
 
 /** Codes whose text after the code is already a full sentence for the user. */

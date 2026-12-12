@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, PlugZap, CheckCircle2, XCircle } from "lucide-react";
+import { Loader2, PlugZap, CheckCircle2, XCircle, ExternalLink, Info } from "lucide-react";
 import {
   Modal,
   Select,
@@ -9,7 +9,16 @@ import {
   SelectItem,
 } from "@rightplace/ui";
 import { useEmailStore, type Account } from "../mail/stores/emailStore";
-import { invoke } from "../mail/lib/host";
+import { emailCtx, invoke } from "../mail/lib/host";
+import { connectErrorMessage } from "../mail/lib/connectErrors";
+
+const GOOGLE_APP_PASSWORDS_URL = "https://myaccount.google.com/apppasswords";
+const GMAIL_APP_PASSWORD_HELP =
+  "Gmail does not accept your Google password here. Turn on 2-Step Verification in your Google Account, " +
+  "then create an app password and paste its 16 characters.";
+
+/** Core reads "ssl" as TLS (email/types.rs); the selects name it "tls". */
+const securityValue = (value: string) => (value === "ssl" ? "tls" : value);
 import { useGoogleOAuthConnect } from "./useGoogleOAuthConnect";
 
 interface ConnProfileInfo {
@@ -41,10 +50,10 @@ export function EditAccountModal({
   // Connection fields (only for Custom IMAP)
   const [imapHost, setImapHost] = useState("");
   const [imapPort, setImapPort] = useState(993);
-  const [imapSecurity, setImapSecurity] = useState("ssl");
+  const [imapSecurity, setImapSecurity] = useState("tls");
   const [smtpHost, setSmtpHost] = useState("");
   const [smtpPort, setSmtpPort] = useState(465);
-  const [smtpSecurity, setSmtpSecurity] = useState("ssl");
+  const [smtpSecurity, setSmtpSecurity] = useState("tls");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loadingProfiles, setLoadingProfiles] = useState(false);
@@ -101,13 +110,13 @@ export function EditAccountModal({
             if (imap) {
               setImapHost(imap.host);
               setImapPort(imap.port);
-              setImapSecurity(imap.security);
+              setImapSecurity(securityValue(imap.security));
               setUsername(imap.username);
             }
             if (smtp) {
               setSmtpHost(smtp.host);
               setSmtpPort(smtp.port);
-              setSmtpSecurity(smtp.security);
+              setSmtpSecurity(securityValue(smtp.security));
             }
           })
           .catch(() => {})
@@ -286,9 +295,23 @@ export function EditAccountModal({
                 </div>
                 <div className="comp-edit-account-modal__field">
                   <label className="comp-edit-account-modal__label font-medium block mb-1">Password</label>
-                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="(unchanged)" className={inputClass} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={account.provider === "gmail" ? "App password (unchanged)" : "(unchanged)"} className={inputClass} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
                 </div>
               </div>
+              {account.provider === "gmail" && (
+                <p className="comp-edit-account-modal__app-password-hint flex items-center gap-1.5 opacity-70">
+                  <button
+                    type="button"
+                    onClick={() => { void emailCtx().sdk.openExternal?.(GOOGLE_APP_PASSWORDS_URL); }}
+                    className="comp-edit-account-modal__app-password-link inline-flex items-center gap-1 underline"
+                  >
+                    Create an app password <ExternalLink size={12} />
+                  </button>
+                  <span title={GMAIL_APP_PASSWORD_HELP} aria-label={GMAIL_APP_PASSWORD_HELP} className="comp-edit-account-modal__app-password-info inline-flex">
+                    <Info size={13} />
+                  </span>
+                </p>
+              )}
               {/* Test Connection */}
               <div className="comp-edit-account-modal__test-section space-y-2">
                 <button
@@ -306,7 +329,7 @@ export function EditAccountModal({
                       <div key={i} className="comp-edit-account-modal__test-step flex items-center gap-1.5">
                         {s.ok ? <CheckCircle2 size={12} className="text-green-400 shrink-0" /> : <XCircle size={12} className="text-red-400 shrink-0" />}
                         <span className="comp-edit-account-modal__test-step-name opacity-70">{s.step}</span>
-                        {s.error && <span className="comp-edit-account-modal__test-step-error text-red-400 truncate">— {s.error}</span>}
+                        {s.error && <span className="comp-edit-account-modal__test-step-error text-red-400 break-words min-w-0" title={s.error}>— {connectErrorMessage(s.error)}</span>}
                         {s.step === "list_mailboxes" && s.ok && <span className="comp-edit-account-modal__test-step-count opacity-70">— {s.count} mailboxes</span>}
                       </div>
                     ))}
