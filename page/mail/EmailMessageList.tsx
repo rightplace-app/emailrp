@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback, useState } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useVirtualList as useVirtualizer } from "./hooks/useVirtualList";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { invoke } from "./lib/host";
 import { callEmail } from "./lib/emailMethods";
