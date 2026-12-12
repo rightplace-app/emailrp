@@ -18,6 +18,7 @@ import {
   useResize,
   useConfirm,
   SegmentedToggle,
+  SafeIframe,
 } from "@rightplace/ui";
 import { emailCtx } from "./lib/host";
 
@@ -48,7 +49,6 @@ import {
 } from "./lib/emailUtils";
 import { useEmailShortcuts } from "./hooks/useEmailShortcuts";
 import { useEmailDragOut, type EmailAttachmentDragItem } from "./hooks/useEmailDragOut";
-import { emailBodyThemePalette } from "./lib/emailBodyTheme";
 import { CodeEditor, setupMonacoWorkers } from "@rightplace/code-editor";
 import type { FileNode } from "@rightplace/file-navigator";
 import { useOpenCompose } from "./hooks/useOpenCompose";
@@ -299,62 +299,7 @@ function stripQuotedText(text: string): string {
   return lines.slice(0, end).join("\n");
 }
 
-// ── Remote image resolution (Path B) ─────────────────────────────────
-//
-// Email bodies render inside a sandboxed `srcDoc` iframe, which inherits the
-// host CSP `img-src` (no remote `https:`/`http:`). Rather than weaken the
-// app-wide CSP, we route each remote image through the host's remote-media
-// cache: the host downloads the bytes and serves them from an `rpresource://`
-// URL the CSP already allows. Only the URL changes — layout is preserved.
-// Covers `<img src>`, `background=` attributes, and CSS `url(...)`.
-
-const IMG_SRC_RE = /<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
-const BG_ATTR_RE = /\bbackground\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
-const CSS_URL_RE = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"\s]+))\s*\)/gi;
-
-function decodeEntities(s: string): string {
-  if (!s.includes("&")) return s;
-  const el = document.createElement("textarea");
-  el.innerHTML = s;
-  return el.value;
-}
-
-function collectRemoteImages(html: string): { raw: string; url: string }[] {
-  const out: { raw: string; url: string }[] = [];
-  const seen = new Set<string>();
-  const push = (rawIn: string | undefined) => {
-    const raw = (rawIn ?? "").trim();
-    if (!raw || seen.has(raw)) return;
-    const url = decodeEntities(raw);
-    if (!/^https?:\/\//i.test(url)) return;
-    seen.add(raw);
-    out.push({ raw, url });
-  };
-  for (const re of [IMG_SRC_RE, BG_ATTR_RE]) {
-    re.lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(html)) !== null) push(m[1] ?? m[2]);
-  }
-  CSS_URL_RE.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = CSS_URL_RE.exec(html)) !== null) push(m[1] ?? m[2] ?? m[3]);
-  return out;
-}
-
-function rewriteRemoteImages(html: string, map: Map<string, string>): string {
-  if (map.size === 0) return html;
-  let out = html;
-  for (const [raw, local] of map) {
-    out = out
-      .split(`"${raw}"`).join(`"${local}"`)
-      .split(`'${raw}'`).join(`'${local}'`)
-      .split(`(${raw})`).join(`(${local})`);
-  }
-  return out;
-}
-
-/** Body HTML exactly as embedded (scripts/quotes stripped), BEFORE image
- *  rewriting — shared by the image scanner and buildSrcdoc so keys match. */
+/** Body HTML as handed to the reader (scripts and, when asked, quotes stripped). */
 function prepareBodyHtml(body: MessageBody | null, stripQuotes: boolean): string {
   let rawHtml: string;
   if (body?.bodyHtml) {
@@ -373,102 +318,7 @@ function prepareBodyHtml(body: MessageBody | null, stripQuotes: boolean): string
 // allowed by the host CSP. Replaced with the rpresource:// URL once acquired.
 const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
-function buildSrcdoc(body: MessageBody | null, isDark: boolean, stripQuotes = false, imageMap?: Map<string, string>): string {
-  const dequoted = prepareBodyHtml(body, stripQuotes);
-  let html = dequoted;
-  if (imageMap) {
-    // Resolved remote images → cached rpresource:// URL.
-    html = rewriteRemoteImages(html, imageMap);
-    // Any still-remote (not yet acquired) image → transparent placeholder, so
-    // the first paint shows blank space instead of a CSP-blocked broken image.
-    const pending = collectRemoteImages(html);
-    if (pending.length > 0) {
-      html = rewriteRemoteImages(html, new Map(pending.map(({ raw }) => [raw, TRANSPARENT_PIXEL])));
-    }
-  }
-
-  const { foreground, background, mutedForeground, border, link } = emailBodyThemePalette(isDark);
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
-  html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; }
-  body {
-    margin: 0;
-    padding: 20px 24px;
-    font-family: system-ui, -apple-system, sans-serif;
-    font-size: 14px;
-    color: ${foreground};
-    background: ${background};
-    line-height: 1.6;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-  }
-  a { color: ${link}; }
-  img { max-width: 100%; }
-  blockquote {
-    border-left: 3px solid ${border};
-    padding-left: 14px;
-    margin-left: 0;
-    color: ${mutedForeground};
-  }
-  table { max-width: 100%; }
-  pre { white-space: pre-wrap; word-wrap: break-word; }
-</style>
-</head>
-<body>${html}</body>
-</html>`;
-}
-
 const EMPTY_IMG_MAP: Map<string, string> = new Map();
-
-/** Resolve a body's remote image URLs to cached `rpresource://` URLs via the
- *  host remote-media cache. Empty until acquisition completes, and empty
- *  forever for bodies with no remote images (text/cid:/data: fast path). */
-function useResolvedBodyImages(preparedHtml: string, resourceId: string): Map<string, string> {
-  const [map, setMap] = useState<Map<string, string>>(EMPTY_IMG_MAP);
-  useEffect(() => {
-    const imgs = preparedHtml ? collectRemoteImages(preparedHtml) : [];
-    console.log("[email-img] scan", {
-      resourceId,
-      htmlLen: preparedHtml.length,
-      imgTags: (preparedHtml.match(/<img\b/gi) ?? []).length,
-      hasBackground: /background\s*=|background-image\s*:|url\(/i.test(preparedHtml),
-      remoteFound: imgs.length,
-    });
-    if (imgs.length === 0) {
-      setMap(EMPTY_IMG_MAP);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      const resolved = new Map<string, string>();
-      await Promise.all(
-        imgs.map(async ({ raw, url }) => {
-          try {
-            const r = await invoke<{ status: string; local_url?: string; error_code?: string }>("cmd_remote_media_acquire", {
-              appletId: "rightplace.host",
-              resourceId,
-              url,
-            });
-            if (r.status === "ok" && r.local_url) resolved.set(raw, r.local_url);
-            else console.warn("[email-img] acquire not ok", { url, status: r.status, error_code: r.error_code });
-          } catch (e) {
-            console.warn("[email-img] acquire threw", { url, error: String(e) });
-          }
-        }),
-      );
-      console.log("[email-img] resolved", { found: imgs.length, resolved: resolved.size });
-      if (!cancelled) setMap(resolved);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [preparedHtml, resourceId]);
-  return map;
-}
 
 /** Attachment-panel analogue of useResolvedBodyImages: resolve a set of remote
  *  image URLs (each scoped to its owning message id, so the host remote-media
@@ -512,19 +362,6 @@ function useResolvedAttachmentImages(
   }, [key]);
   return map;
 }
-
-/** buildSrcdoc + remote-image resolution. Re-renders once cached image URLs
- *  land, swapping each remote image URL for its `rpresource://` copy. */
-function useEmailSrcdoc(body: MessageBody | null, isDark: boolean, stripQuotes: boolean, resourceId: string): string {
-  const preparedHtml = useMemo(() => prepareBodyHtml(body, stripQuotes), [body, stripQuotes]);
-  const imageMap = useResolvedBodyImages(preparedHtml, resourceId);
-  return useMemo(
-    () => buildSrcdoc(body, isDark, stripQuotes, imageMap),
-    [body, isDark, stripQuotes, imageMap],
-  );
-}
-
-// ── Content tab dropdown + back bar ─────────────────────────────────
 
 type EmailContentTabValue = "body" | "attachment" | "code";
 
@@ -1179,7 +1016,6 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
 
   // Build srcdoc for iframe (replaces doc.write approach that fails in Tauri sandbox)
   const isDark = !isLight && bodyDark;
-  const srcdoc = useEmailSrcdoc(body, isDark, false, String(message?.id ?? selectedMessageId ?? ""));
 
   // Active message: single-message mode uses `message`, thread mode uses the latest thread message
   const activeMsg = message ?? threadMessages[0] ?? null;
@@ -1966,7 +1802,7 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
                 <LoadingSpinner label="Loading email body…" />
               </div>
             ) : hasBodyContent(body) ? (
-              <SingleMessageIframe srcdoc={srcdoc} isDark={isDark} />
+              <SingleMessageIframe body={body} isDark={isDark} />
             ) : (
               <div className="comp-email-message-viewer__body-empty py-6 px-6 text-foreground/70">
                 (no content)
@@ -2011,251 +1847,62 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
   );
 }
 
-// ── Single Message Iframe (auto-height, no internal scroll) ──────
-
-function useIframeAutoHeight(
-  iframeRef: React.RefObject<HTMLIFrameElement | null>,
-  srcdoc: string,
-  enabled = true,
-) {
-  const [height, setHeight] = useState(0);
-  const [measured, setMeasured] = useState(false);
-
-  useEffect(() => {
-    const iframe = iframeRef.current;
-    if (!iframe || !enabled) return;
-
-    setMeasured(false);
-    setHeight(0);
-    let mo: MutationObserver | null = null;
-    let timers: ReturnType<typeof setTimeout>[] = [];
-    let alive = true;
-
-    const getHeight = (doc: Document) =>
-      Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight ?? 0);
-
-    const sync = () => {
-      if (!alive) return;
-      try {
-        const doc = iframe.contentDocument;
-        if (!doc?.body) return;
-        const h = getHeight(doc);
-        if (h > 0) {
-          setHeight(h);
-          setMeasured(true);
-        }
-      } catch { /* cross-origin / detached */ }
-    };
-
-    const onLoad = () => {
-      sync();
-      try {
-        const doc = iframe.contentDocument;
-        if (!doc?.body) return;
-
-        // Re-measure when images inside the email finish loading
-        doc.body.addEventListener("load", sync, true); // capture — img load doesn't bubble
-
-        // Re-measure on any DOM mutation (lazy-loaded content, style injection)
-        mo = new MutationObserver(sync);
-        mo.observe(doc.body, { childList: true, subtree: true, attributes: true });
-      } catch { /* ignore */ }
-
-      // Delayed re-measures to catch late-rendering content
-      for (const ms of [150, 600, 1500]) {
-        timers.push(setTimeout(sync, ms));
-      }
-
-      // Safety fallback: always reveal the iframe after 2s even if measurement failed
-      timers.push(setTimeout(() => {
-        if (!alive) return;
-        setMeasured((prev) => {
-          if (!prev) setHeight(300);
-          return true;
-        });
-      }, 2000));
-    };
-
-    if (iframe.contentDocument?.readyState === "complete") {
-      onLoad();
-    } else {
-      iframe.addEventListener("load", onLoad);
-    }
-
-    return () => {
-      alive = false;
-      iframe.removeEventListener("load", onLoad);
-      try { iframe.contentDocument?.body?.removeEventListener("load", sync, true); } catch {}
-      mo?.disconnect();
-      timers.forEach(clearTimeout);
-    };
-  }, [srcdoc, enabled]);
-
-  return { height, measured };
-}
-
-// The body iframe is sandboxed without `allow-scripts`/`allow-popups`/
-// `allow-top-navigation`, so anchor clicks inside it go nowhere. We have
-// same-origin access, so intercept clicks from the parent and route
-// external links through the OS default browser.
+// ── Email body (SafeIframe) ──────────────────────────────────────
 //
-// NOTE: this in-document listener only fires on Chromium engines. WebKit
-// (WKWebView — the macOS host window) never dispatches events to listeners
-// on a sandboxed document lacking `allow-scripts`
-// (https://bugs.webkit.org/show_bug.cgi?id=218086), so the REAL link-opening
-// path on macOS is useIframeLinkOverlays below. This stays as a harmless
-// belt-and-braces for engines that do dispatch.
-function useIframeLinkOpener(
-  iframeRef: React.RefObject<HTMLIFrameElement | null>,
-  srcdoc: string,
-  enabled = true,
-) {
-  useEffect(() => {
-    const iframe = iframeRef.current;
-    if (!iframe || !enabled) return;
+// The Email page runs in the isolation frame (a sandbox without
+// allow-same-origin), so a nested srcdoc frame is unreachable and its height
+// cannot be read (WebKit: "Sandbox access violation"). SafeIframe, the UI
+// kit's reader, rebuilds the body from an allow-list in a shadow root there
+// and reports its height. Remote images go through the host's remote-media
+// cache for this Email Applet's Resource.
 
-    const onClick = (e: Event) => {
-      const target = e.target as Element | null;
-      const anchor = target?.closest?.("a[href], area[href]") as HTMLAnchorElement | null;
-      if (!anchor) return;
-      const href = (anchor.getAttribute("href") ?? "").trim();
-      // In-page anchors scroll within the iframe — leave them alone
-      if (href.startsWith("#")) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (/^(https?:|mailto:|tel:)/i.test(href)) {
-        openUrl(href).catch((err) => console.error("[email] open link failed:", err));
-      }
-    };
-
-    const attach = () => {
-      try {
-        iframe.contentDocument?.addEventListener("click", onClick, true);
-      } catch { /* cross-origin / detached */ }
-    };
-
-    // The initial about:blank document reports readyState "complete" BEFORE
-    // the srcdoc document replaces it — a listener attached then dies with
-    // that document and links silently do nothing. Attach now (covers the
-    // already-loaded case) AND on every load (covers the srcdoc swap);
-    // addEventListener is idempotent per document.
-    attach();
-    iframe.addEventListener("load", attach);
-
-    return () => {
-      iframe.removeEventListener("load", attach);
-      try { iframe.contentDocument?.removeEventListener("click", onClick, true); } catch {}
-    };
-  }, [srcdoc, enabled]);
-}
-
-type LinkRect = { left: number; top: number; width: number; height: number; href: string };
-
-// WebKit never delivers input events to listeners on a sandboxed
-// no-allow-scripts iframe document (WebKit bug 218086), and enabling
-// `allow-scripts` alongside `allow-same-origin` would let a malicious email
-// lift its own sandbox. Instead: read the anchor geometry through our
-// same-origin access and float transparent click proxies in the PARENT
-// document above the iframe. The iframe never scrolls internally
-// (auto-height + scrolling="no"), so rects are stable relative to its box.
-function useIframeLinkOverlays(
-  iframeRef: React.RefObject<HTMLIFrameElement | null>,
-  srcdoc: string,
-  enabled = true,
-): LinkRect[] {
-  const [rects, setRects] = useState<LinkRect[]>([]);
-
-  useEffect(() => {
-    const iframe = iframeRef.current;
-    if (!iframe || !enabled) {
-      setRects([]);
-      return;
-    }
-
-    const compute = () => {
-      let out: LinkRect[] = [];
-      try {
-        const doc = iframe.contentDocument;
-        if (!doc?.body) return;
-        doc.querySelectorAll("a[href], area[href]").forEach((a) => {
-          const href = (a.getAttribute("href") ?? "").trim();
-          if (!/^(https?:|mailto:|tel:)/i.test(href)) return;
-          for (const r of Array.from((a as HTMLElement).getClientRects())) {
-            if (r.width < 1 || r.height < 1) continue;
-            out.push({ left: r.left, top: r.top, width: r.width, height: r.height, href });
-          }
-        });
-      } catch {
-        out = [];
-      }
-      setRects((prev) => (JSON.stringify(prev) === JSON.stringify(out) ? prev : out));
-    };
-
-    const timers: number[] = [];
-    const computeSoon = () => {
-      compute();
-      // Images load after `load` and reflow the body — re-measure.
-      timers.push(window.setTimeout(compute, 600));
-      timers.push(window.setTimeout(compute, 2000));
-    };
-
-    computeSoon();
-    iframe.addEventListener("load", computeSoon);
-    // Auto-height resizes the iframe after measurement — recompute then.
-    const ro = new ResizeObserver(() => compute());
-    ro.observe(iframe);
-
-    return () => {
-      iframe.removeEventListener("load", computeSoon);
-      ro.disconnect();
-      timers.forEach((t) => window.clearTimeout(t));
-    };
-  }, [srcdoc, enabled]);
-
-  return rects;
-}
-
-function IframeLinkOverlays({ rects }: { rects: LinkRect[] }) {
-  if (rects.length === 0) return null;
+function EmailBodyView({
+  body,
+  isDark,
+  stripQuotes,
+  title,
+  className,
+}: {
+  body: MessageBody | null;
+  isDark: boolean;
+  stripQuotes: boolean;
+  title: string;
+  className: string;
+}) {
+  const html = useMemo(() => prepareBodyHtml(body, stripQuotes), [body, stripQuotes]);
+  const resolveImage = useCallback(async (url: string, signal: AbortSignal) => {
+    if (signal.aborted) return null;
+    const r = await invoke<{ status: string; local_url?: string }>("cmd_remote_media_acquire", {
+      resourceId: emailCtx().resourceId ?? "",
+      url,
+    }).catch(() => null);
+    return !signal.aborted && r?.status === "ok" && r.local_url ? r.local_url : null;
+  }, []);
   return (
-    <div className="comp-email-message-viewer__link-overlays absolute inset-0 pointer-events-none">
-      {rects.map((r, i) => (
-        <div
-          key={`${i}-${r.href}`}
-          className="comp-email-message-viewer__link-overlay absolute pointer-events-auto cursor-pointer"
-          style={{ left: r.left, top: r.top, width: r.width, height: r.height }}
-          title={r.href}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            openUrl(r.href).catch((err) => console.error("[email] open link failed:", err));
-          }}
-        />
-      ))}
-    </div>
+    <SafeIframe
+      className={className}
+      title={title}
+      html={html}
+      resolveImage={resolveImage}
+      fitContent
+      appearance={isDark ? "host" : "source"}
+      onOpenLink={(url) => { openUrl(url).catch((err) => console.error("[email] open link failed:", err)); }}
+    />
   );
 }
 
-function SingleMessageIframe({ srcdoc, isDark }: { srcdoc: string; isDark: boolean }) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-  const { height, measured } = useIframeAutoHeight(iframeRef, srcdoc);
-  useIframeLinkOpener(iframeRef, srcdoc);
-  const linkRects = useIframeLinkOverlays(iframeRef, srcdoc);
+// ── Single Message Iframe (auto-height, no internal scroll) ──────
 
+
+function SingleMessageIframe({ body, isDark }: { body: MessageBody | null; isDark: boolean }) {
   return (
-    <div className="relative">
-      <iframe
-        key={isDark ? "email-body-dark" : "email-body-light"}
-        ref={iframeRef}
-        className="comp-email-message-viewer__body block w-full border-0 bg-transparent"
-        srcDoc={srcdoc}
-        sandbox="allow-same-origin"
-        scrolling="no"
-        title="Email body"
-        style={{ height, overflow: "hidden", opacity: measured ? 1 : 0 }}
-      />
-      <IframeLinkOverlays rects={linkRects} />
-    </div>
+    <EmailBodyView
+      className="comp-email-message-viewer__body block w-full px-6 py-5"
+      title="Email body"
+      body={body}
+      isDark={isDark}
+      stripQuotes={false}
+    />
   );
 }
 
@@ -2276,13 +1923,7 @@ function ThreadMessageItem({
   isDark: boolean;
   onDownload: (att: Attachment) => void;
 }) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-
   const fromName = senderName(msg.fromName, msg.fromAddress);
-  const srcdoc = useEmailSrcdoc(body, isDark, true, String(msg.id));
-  const { height: iframeHeight, measured } = useIframeAutoHeight(iframeRef, srcdoc, !isCollapsed);
-  useIframeLinkOpener(iframeRef, srcdoc, !isCollapsed);
-  const linkRects = useIframeLinkOverlays(iframeRef, srcdoc, !isCollapsed);
 
   // Load this message's attachments once expanded, to show under the body.
   const getAttachments = useEmailStore((s) => s.getAttachments);
@@ -2359,19 +2000,13 @@ function ThreadMessageItem({
       {/* Body */}
       <div className="comp-email-message-viewer__thread-body px-5 pb-4">
         {body && hasBodyContent(body) ? (
-          <div className="relative">
-            <iframe
-              key={srcdoc.length}
-              ref={iframeRef}
-              className="comp-email-message-viewer__thread-body-frame block w-full border-0 rounded"
-              srcDoc={srcdoc}
-              sandbox="allow-same-origin"
-              scrolling="no"
-              title={`Message from ${fromName}`}
-              style={{ height: iframeHeight, overflow: "hidden", opacity: measured ? 1 : 0 }}
-            />
-            <IframeLinkOverlays rects={linkRects} />
-          </div>
+          <EmailBodyView
+            className="comp-email-message-viewer__thread-body-frame block w-full rounded"
+            title={`Message from ${fromName}`}
+            body={body}
+            isDark={isDark}
+            stripQuotes
+          />
         ) : body ? (
           <div className="comp-email-message-viewer__thread-body-empty py-4 text-foreground/70">
             (no content)
@@ -2486,7 +2121,6 @@ function ThreadCalendarView({
 
   const selectedMsg = messages.find((m) => m.id === selectedMsgId) ?? null;
   const selectedBody = selectedMsgId != null ? (threadBodies[selectedMsgId] ?? null) : null;
-  const selectedSrcdoc = useEmailSrcdoc(selectedBody, isDark, true, String(selectedMsgId ?? ""));
 
   const posToggle = (
     <button
@@ -2541,7 +2175,7 @@ function ThreadCalendarView({
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto">
             {selectedBody ? (
-              <CalendarBodyIframe srcdoc={selectedSrcdoc} />
+              <CalendarBodyIframe body={selectedBody} isDark={isDark} />
             ) : (
               <div className="relative h-20">
                 <LoadingSpinner label="Loading…" />
@@ -3536,26 +3170,15 @@ function ThreadCodePanel({
   );
 }
 
-function CalendarBodyIframe({ srcdoc }: { srcdoc: string }) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-  const { height, measured } = useIframeAutoHeight(iframeRef, srcdoc);
-  useIframeLinkOpener(iframeRef, srcdoc);
-  const linkRects = useIframeLinkOverlays(iframeRef, srcdoc);
-
+function CalendarBodyIframe({ body, isDark }: { body: MessageBody | null; isDark: boolean }) {
   return (
-    <div className="relative">
-      <iframe
-        key={srcdoc.length}
-        ref={iframeRef}
-        className="comp-email-calendar-view__body-frame block w-full border-0 bg-transparent"
-        srcDoc={srcdoc}
-        sandbox="allow-same-origin"
-        scrolling="no"
-        title="Email body"
-        style={{ height, overflow: "hidden", opacity: measured ? 1 : 0 }}
-      />
-      <IframeLinkOverlays rects={linkRects} />
-    </div>
+    <EmailBodyView
+      className="comp-email-calendar-view__body-frame block w-full px-6 py-5"
+      title="Email body"
+      body={body}
+      isDark={isDark}
+      stripQuotes
+    />
   );
 }
 
