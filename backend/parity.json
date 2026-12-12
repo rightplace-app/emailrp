@@ -1,0 +1,4057 @@
+[
+    {
+        "name": "list min",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "thread_id": 1,
+                            "mailbox_id": 3,
+                            "msg_count": 2,
+                            "latest_date": "2026-01-01",
+                            "snippet": "s",
+                            "has_unread": 1,
+                            "is_flagged": 0,
+                            "from_name": "F",
+                            "from_address": "f@x",
+                            "subject": "Sub",
+                            "snippet_stale": 1,
+                            "has_attachments": 0
+                        },
+                        {
+                            "thread_id": 2,
+                            "mailbox_id": 3,
+                            "msg_count": 2,
+                            "latest_date": null,
+                            "snippet": "s",
+                            "has_unread": 1,
+                            "is_flagged": 0,
+                            "from_name": "F",
+                            "from_address": "f@x",
+                            "subject": null,
+                            "snippet_stale": 1,
+                            "has_attachments": 0
+                        }
+                    ],
+                    "rowCount": 2
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT tm.thread_id, tm.mailbox_id, tm.msg_count, tm.latest_date, tm.snippet, tm.has_unread, tm.is_flagged, tm.from_name, tm.from_address, tm.subject, COALESCE((SELECT CASE WHEN m2.body_fetched = 0 THEN 1 ELSE 0 END FROM message m2 JOIN message_mailbox mm2 ON mm2.message_id = m2.id WHERE m2.thread_id = tm.thread_id AND mm2.mailbox_id = tm.mailbox_id ORDER BY m2.date DESC LIMIT 1), 1) AS snippet_stale, EXISTS(SELECT 1 FROM message m3 JOIN message_mailbox mm3 ON mm3.message_id = m3.id WHERE m3.thread_id = tm.thread_id AND mm3.mailbox_id = tm.mailbox_id AND m3.has_attachments = 1) AS has_attachments FROM thread_mailbox tm WHERE tm.mailbox_id = ? ORDER BY COALESCE(tm.latest_date, '') DESC, tm.thread_id DESC LIMIT ?",
+                    "params": [
+                        3,
+                        51
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "threads": [
+                {
+                    "id": 1,
+                    "mailboxId": 3,
+                    "subject": "Sub",
+                    "msgCount": 2,
+                    "latestDate": "2026-01-01",
+                    "snippet": "s",
+                    "hasUnread": true,
+                    "isFlagged": false,
+                    "fromName": "F",
+                    "fromAddress": "f@x",
+                    "snippetStale": true,
+                    "hasAttachments": false
+                },
+                {
+                    "id": 2,
+                    "mailboxId": 3,
+                    "subject": "",
+                    "msgCount": 2,
+                    "latestDate": "",
+                    "snippet": "s",
+                    "hasUnread": true,
+                    "isFlagged": false,
+                    "fromName": "F",
+                    "fromAddress": "f@x",
+                    "snippetStale": true,
+                    "hasAttachments": false
+                }
+            ],
+            "nextCursor": null
+        },
+        "error": null
+    },
+    {
+        "name": "list more",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "limit": 2
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "thread_id": 3,
+                            "mailbox_id": 3,
+                            "msg_count": 2,
+                            "latest_date": "2026-01-03",
+                            "snippet": "s",
+                            "has_unread": 1,
+                            "is_flagged": 0,
+                            "from_name": "F",
+                            "from_address": "f@x",
+                            "subject": "Sub",
+                            "snippet_stale": 1,
+                            "has_attachments": 0
+                        },
+                        {
+                            "thread_id": 2,
+                            "mailbox_id": 3,
+                            "msg_count": 2,
+                            "latest_date": "2026-01-02",
+                            "snippet": "s",
+                            "has_unread": 1,
+                            "is_flagged": 0,
+                            "from_name": "F",
+                            "from_address": "f@x",
+                            "subject": "Sub",
+                            "snippet_stale": 1,
+                            "has_attachments": 0
+                        },
+                        {
+                            "thread_id": 1,
+                            "mailbox_id": 3,
+                            "msg_count": 2,
+                            "latest_date": "2026-01-01",
+                            "snippet": "s",
+                            "has_unread": 1,
+                            "is_flagged": 0,
+                            "from_name": "F",
+                            "from_address": "f@x",
+                            "subject": "Sub",
+                            "snippet_stale": 1,
+                            "has_attachments": 0
+                        }
+                    ],
+                    "rowCount": 3
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT tm.thread_id, tm.mailbox_id, tm.msg_count, tm.latest_date, tm.snippet, tm.has_unread, tm.is_flagged, tm.from_name, tm.from_address, tm.subject, COALESCE((SELECT CASE WHEN m2.body_fetched = 0 THEN 1 ELSE 0 END FROM message m2 JOIN message_mailbox mm2 ON mm2.message_id = m2.id WHERE m2.thread_id = tm.thread_id AND mm2.mailbox_id = tm.mailbox_id ORDER BY m2.date DESC LIMIT 1), 1) AS snippet_stale, EXISTS(SELECT 1 FROM message m3 JOIN message_mailbox mm3 ON mm3.message_id = m3.id WHERE m3.thread_id = tm.thread_id AND mm3.mailbox_id = tm.mailbox_id AND m3.has_attachments = 1) AS has_attachments FROM thread_mailbox tm WHERE tm.mailbox_id = ? ORDER BY COALESCE(tm.latest_date, '') DESC, tm.thread_id DESC LIMIT ?",
+                    "params": [
+                        3,
+                        3
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "threads": [
+                {
+                    "id": 3,
+                    "mailboxId": 3,
+                    "subject": "Sub",
+                    "msgCount": 2,
+                    "latestDate": "2026-01-03",
+                    "snippet": "s",
+                    "hasUnread": true,
+                    "isFlagged": false,
+                    "fromName": "F",
+                    "fromAddress": "f@x",
+                    "snippetStale": true,
+                    "hasAttachments": false
+                },
+                {
+                    "id": 2,
+                    "mailboxId": 3,
+                    "subject": "Sub",
+                    "msgCount": 2,
+                    "latestDate": "2026-01-02",
+                    "snippet": "s",
+                    "hasUnread": true,
+                    "isFlagged": false,
+                    "fromName": "F",
+                    "fromAddress": "f@x",
+                    "snippetStale": true,
+                    "hasAttachments": false
+                }
+            ],
+            "nextCursor": "eyJ2ZXJzaW9uIjoxLCJtYWlsYm94SWQiOjMsImNhdGVnb3J5IjpudWxsLCJsYXRlc3REYXRlIjoiMjAyNi0wMS0wMiIsInRocmVhZElkIjoyfQ"
+        },
+        "error": null
+    },
+    {
+        "name": "list category",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "category": "newsletter",
+            "limit": 1
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "thread_id": 4,
+                            "mailbox_id": 3,
+                            "msg_count": 2,
+                            "latest_date": "2026-01-04",
+                            "snippet": "s",
+                            "has_unread": 1,
+                            "is_flagged": 0,
+                            "from_name": "F",
+                            "from_address": "f@x",
+                            "subject": "Sub",
+                            "snippet_stale": 1,
+                            "has_attachments": 0
+                        },
+                        {
+                            "thread_id": 3,
+                            "mailbox_id": 3,
+                            "msg_count": 2,
+                            "latest_date": "2026-01-03",
+                            "snippet": "s",
+                            "has_unread": 1,
+                            "is_flagged": 0,
+                            "from_name": "F",
+                            "from_address": "f@x",
+                            "subject": "Sub",
+                            "snippet_stale": 1,
+                            "has_attachments": 0
+                        }
+                    ],
+                    "rowCount": 2
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT tm.thread_id, tm.mailbox_id, tm.msg_count, tm.latest_date, tm.snippet, tm.has_unread, tm.is_flagged, tm.from_name, tm.from_address, tm.subject, COALESCE((SELECT CASE WHEN m2.body_fetched = 0 THEN 1 ELSE 0 END FROM message m2 JOIN message_mailbox mm2 ON mm2.message_id = m2.id WHERE m2.thread_id = tm.thread_id AND mm2.mailbox_id = tm.mailbox_id ORDER BY m2.date DESC LIMIT 1), 1) AS snippet_stale, EXISTS(SELECT 1 FROM message m3 JOIN message_mailbox mm3 ON mm3.message_id = m3.id WHERE m3.thread_id = tm.thread_id AND mm3.mailbox_id = tm.mailbox_id AND m3.has_attachments = 1) AS has_attachments FROM thread_mailbox tm WHERE tm.mailbox_id = ? AND tm.thread_id IN (SELECT m.thread_id FROM message m WHERE m.category = ?) ORDER BY COALESCE(tm.latest_date, '') DESC, tm.thread_id DESC LIMIT ?",
+                    "params": [
+                        3,
+                        "newsletter",
+                        2
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "threads": [
+                {
+                    "id": 4,
+                    "mailboxId": 3,
+                    "subject": "Sub",
+                    "msgCount": 2,
+                    "latestDate": "2026-01-04",
+                    "snippet": "s",
+                    "hasUnread": true,
+                    "isFlagged": false,
+                    "fromName": "F",
+                    "fromAddress": "f@x",
+                    "snippetStale": true,
+                    "hasAttachments": false
+                }
+            ],
+            "nextCursor": "eyJ2ZXJzaW9uIjoxLCJtYWlsYm94SWQiOjMsImNhdGVnb3J5IjoibmV3c2xldHRlciIsImxhdGVzdERhdGUiOiIyMDI2LTAxLTA0IiwidGhyZWFkSWQiOjR9"
+        },
+        "error": null
+    },
+    {
+        "name": "list cursor",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "limit": 1,
+            "cursor": "eyJ2ZXJzaW9uIjoxLCJtYWlsYm94SWQiOjMsImNhdGVnb3J5IjpudWxsLCJsYXRlc3REYXRlIjoiMjAyNi0wMS0wMyIsInRocmVhZElkIjozfQ"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "thread_id": 2,
+                            "mailbox_id": 3,
+                            "msg_count": 2,
+                            "latest_date": "2026-01-02",
+                            "snippet": "s",
+                            "has_unread": 1,
+                            "is_flagged": 0,
+                            "from_name": "F",
+                            "from_address": "f@x",
+                            "subject": "Sub",
+                            "snippet_stale": 1,
+                            "has_attachments": 0
+                        },
+                        {
+                            "thread_id": 1,
+                            "mailbox_id": 3,
+                            "msg_count": 2,
+                            "latest_date": "2026-01-01",
+                            "snippet": "s",
+                            "has_unread": 1,
+                            "is_flagged": 0,
+                            "from_name": "F",
+                            "from_address": "f@x",
+                            "subject": "Sub",
+                            "snippet_stale": 1,
+                            "has_attachments": 0
+                        }
+                    ],
+                    "rowCount": 2
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT tm.thread_id, tm.mailbox_id, tm.msg_count, tm.latest_date, tm.snippet, tm.has_unread, tm.is_flagged, tm.from_name, tm.from_address, tm.subject, COALESCE((SELECT CASE WHEN m2.body_fetched = 0 THEN 1 ELSE 0 END FROM message m2 JOIN message_mailbox mm2 ON mm2.message_id = m2.id WHERE m2.thread_id = tm.thread_id AND mm2.mailbox_id = tm.mailbox_id ORDER BY m2.date DESC LIMIT 1), 1) AS snippet_stale, EXISTS(SELECT 1 FROM message m3 JOIN message_mailbox mm3 ON mm3.message_id = m3.id WHERE m3.thread_id = tm.thread_id AND mm3.mailbox_id = tm.mailbox_id AND m3.has_attachments = 1) AS has_attachments FROM thread_mailbox tm WHERE tm.mailbox_id = ? AND (COALESCE(tm.latest_date, '') < ? OR (COALESCE(tm.latest_date, '') = ? AND tm.thread_id < ?)) ORDER BY COALESCE(tm.latest_date, '') DESC, tm.thread_id DESC LIMIT ?",
+                    "params": [
+                        3,
+                        "2026-01-03",
+                        "2026-01-03",
+                        3,
+                        2
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "threads": [
+                {
+                    "id": 2,
+                    "mailboxId": 3,
+                    "subject": "Sub",
+                    "msgCount": 2,
+                    "latestDate": "2026-01-02",
+                    "snippet": "s",
+                    "hasUnread": true,
+                    "isFlagged": false,
+                    "fromName": "F",
+                    "fromAddress": "f@x",
+                    "snippetStale": true,
+                    "hasAttachments": false
+                }
+            ],
+            "nextCursor": "eyJ2ZXJzaW9uIjoxLCJtYWlsYm94SWQiOjMsImNhdGVnb3J5IjpudWxsLCJsYXRlc3REYXRlIjoiMjAyNi0wMS0wMiIsInRocmVhZElkIjoyfQ"
+        },
+        "error": null
+    },
+    {
+        "name": "list cursor cat",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "category": "person",
+            "cursor": "eyJ2ZXJzaW9uIjoxLCJtYWlsYm94SWQiOjMsImNhdGVnb3J5IjoicGVyc29uIiwibGF0ZXN0RGF0ZSI6IiIsInRocmVhZElkIjo5LCJleHRyYSI6MX0"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [],
+                    "rowCount": 0
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT tm.thread_id, tm.mailbox_id, tm.msg_count, tm.latest_date, tm.snippet, tm.has_unread, tm.is_flagged, tm.from_name, tm.from_address, tm.subject, COALESCE((SELECT CASE WHEN m2.body_fetched = 0 THEN 1 ELSE 0 END FROM message m2 JOIN message_mailbox mm2 ON mm2.message_id = m2.id WHERE m2.thread_id = tm.thread_id AND mm2.mailbox_id = tm.mailbox_id ORDER BY m2.date DESC LIMIT 1), 1) AS snippet_stale, EXISTS(SELECT 1 FROM message m3 JOIN message_mailbox mm3 ON mm3.message_id = m3.id WHERE m3.thread_id = tm.thread_id AND mm3.mailbox_id = tm.mailbox_id AND m3.has_attachments = 1) AS has_attachments FROM thread_mailbox tm WHERE tm.mailbox_id = ? AND tm.thread_id IN (SELECT m.thread_id FROM message m WHERE m.category = ?) AND (COALESCE(tm.latest_date, '') < ? OR (COALESCE(tm.latest_date, '') = ? AND tm.thread_id < ?)) ORDER BY COALESCE(tm.latest_date, '') DESC, tm.thread_id DESC LIMIT ?",
+                    "params": [
+                        3,
+                        "person",
+                        "",
+                        "",
+                        9,
+                        51
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "threads": [],
+            "nextCursor": null
+        },
+        "error": null
+    },
+    {
+        "name": "list cursor mismatch",
+        "verb": "list",
+        "params": {
+            "mailboxId": 4,
+            "cursor": "eyJ2ZXJzaW9uIjoxLCJtYWlsYm94SWQiOjMsImNhdGVnb3J5IjpudWxsLCJsYXRlc3REYXRlIjoieCIsInRocmVhZElkIjozfQ"
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [],
+        "result": null,
+        "error": "Thread page cursor does not match this mailbox or filter"
+    },
+    {
+        "name": "list cursor filter mismatch",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "category": "person",
+            "cursor": "eyJ2ZXJzaW9uIjoxLCJtYWlsYm94SWQiOjMsImNhdGVnb3J5IjpudWxsLCJsYXRlc3REYXRlIjoieCIsInRocmVhZElkIjozfQ"
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [],
+        "result": null,
+        "error": "Thread page cursor does not match this mailbox or filter"
+    },
+    {
+        "name": "list cursor bad",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "cursor": "!!notbase64"
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [],
+        "result": null,
+        "error": "Invalid thread page cursor"
+    },
+    {
+        "name": "list cursor version",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "cursor": "eyJ2ZXJzaW9uIjoyLCJtYWlsYm94SWQiOjMsImNhdGVnb3J5IjpudWxsLCJsYXRlc3REYXRlIjoieCIsInRocmVhZElkIjozfQ"
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [],
+        "result": null,
+        "error": "Invalid thread page cursor"
+    },
+    {
+        "name": "list cursor no category",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "cursor": "eyJ2ZXJzaW9uIjoxLCJtYWlsYm94SWQiOjMsImxhdGVzdERhdGUiOiJ4IiwidGhyZWFkSWQiOjN9"
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [],
+        "result": null,
+        "error": "Invalid thread page cursor"
+    },
+    {
+        "name": "list cursor zero thread",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "cursor": "eyJ2ZXJzaW9uIjoxLCJtYWlsYm94SWQiOjMsImNhdGVnb3J5IjpudWxsLCJsYXRlc3REYXRlIjoieCIsInRocmVhZElkIjowfQ"
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [],
+        "result": null,
+        "error": "Invalid thread page cursor"
+    },
+    {
+        "name": "list cursor bad category",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "cursor": "eyJ2ZXJzaW9uIjoxLCJtYWlsYm94SWQiOjMsImNhdGVnb3J5Ijoic3BhbSIsImxhdGVzdERhdGUiOiJ4IiwidGhyZWFkSWQiOjF9"
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [],
+        "result": null,
+        "error": "Invalid thread page cursor"
+    },
+    {
+        "name": "list cursor float",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "cursor": "eyJ2ZXJzaW9uIjoxLCJtYWlsYm94SWQiOjMsImNhdGVnb3J5IjpudWxsLCJsYXRlc3REYXRlIjoieCIsInRocmVhZElkIjoxLjV9"
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [],
+        "result": null,
+        "error": "Invalid thread page cursor"
+    },
+    {
+        "name": "list query error",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3
+        },
+        "replies": [
+            {
+                "err": "db locked"
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT tm.thread_id, tm.mailbox_id, tm.msg_count, tm.latest_date, tm.snippet, tm.has_unread, tm.is_flagged, tm.from_name, tm.from_address, tm.subject, COALESCE((SELECT CASE WHEN m2.body_fetched = 0 THEN 1 ELSE 0 END FROM message m2 JOIN message_mailbox mm2 ON mm2.message_id = m2.id WHERE m2.thread_id = tm.thread_id AND mm2.mailbox_id = tm.mailbox_id ORDER BY m2.date DESC LIMIT 1), 1) AS snippet_stale, EXISTS(SELECT 1 FROM message m3 JOIN message_mailbox mm3 ON mm3.message_id = m3.id WHERE m3.thread_id = tm.thread_id AND mm3.mailbox_id = tm.mailbox_id AND m3.has_attachments = 1) AS has_attachments FROM thread_mailbox tm WHERE tm.mailbox_id = ? ORDER BY COALESCE(tm.latest_date, '') DESC, tm.thread_id DESC LIMIT ?",
+                    "params": [
+                        3,
+                        51
+                    ]
+                }
+            }
+        ],
+        "result": null,
+        "error": "db locked"
+    },
+    {
+        "name": "list mapped falsy",
+        "verb": "list",
+        "params": {
+            "mailboxId": 3,
+            "limit": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "thread_id": 1,
+                            "mailbox_id": 3,
+                            "msg_count": 2,
+                            "latest_date": "2026-01-01",
+                            "snippet": null,
+                            "has_unread": 0,
+                            "is_flagged": 1,
+                            "from_name": "F",
+                            "from_address": "f@x",
+                            "subject": "Sub",
+                            "snippet_stale": 0,
+                            "has_attachments": 1
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT tm.thread_id, tm.mailbox_id, tm.msg_count, tm.latest_date, tm.snippet, tm.has_unread, tm.is_flagged, tm.from_name, tm.from_address, tm.subject, COALESCE((SELECT CASE WHEN m2.body_fetched = 0 THEN 1 ELSE 0 END FROM message m2 JOIN message_mailbox mm2 ON mm2.message_id = m2.id WHERE m2.thread_id = tm.thread_id AND mm2.mailbox_id = tm.mailbox_id ORDER BY m2.date DESC LIMIT 1), 1) AS snippet_stale, EXISTS(SELECT 1 FROM message m3 JOIN message_mailbox mm3 ON mm3.message_id = m3.id WHERE m3.thread_id = tm.thread_id AND mm3.mailbox_id = tm.mailbox_id AND m3.has_attachments = 1) AS has_attachments FROM thread_mailbox tm WHERE tm.mailbox_id = ? ORDER BY COALESCE(tm.latest_date, '') DESC, tm.thread_id DESC LIMIT ?",
+                    "params": [
+                        3,
+                        6
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "threads": [
+                {
+                    "id": 1,
+                    "mailboxId": 3,
+                    "subject": "Sub",
+                    "msgCount": 2,
+                    "latestDate": "2026-01-01",
+                    "snippet": null,
+                    "hasUnread": false,
+                    "isFlagged": true,
+                    "fromName": "F",
+                    "fromAddress": "f@x",
+                    "snippetStale": false,
+                    "hasAttachments": true
+                }
+            ],
+            "nextCursor": null
+        },
+        "error": null
+    },
+    {
+        "name": "get found",
+        "verb": "get",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 5,
+                            "account_id": 1,
+                            "thread_id": 7,
+                            "message_id": "<m5@x>",
+                            "in_reply_to": null,
+                            "references": null,
+                            "subject": "S5",
+                            "from_address": "a@x",
+                            "from_name": "A",
+                            "to_addresses": "[\"b@x\"]",
+                            "cc_addresses": null,
+                            "bcc_addresses": null,
+                            "reply_to": null,
+                            "date": "2026-01-01",
+                            "snippet": "hi",
+                            "has_attachments": 1,
+                            "body_fetched": 0,
+                            "is_seen": 1,
+                            "header_hash": "h",
+                            "raw_size": 10,
+                            "gmail_message_id": null,
+                            "gmail_thread_id": null,
+                            "created_at": "c",
+                            "updated_at": "u",
+                            "category": null,
+                            "category_source": null
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT m.id, m.account_id, m.thread_id, m.message_id, m.in_reply_to, m.\"references\", m.subject, m.from_address, m.from_name, m.to_addresses, m.cc_addresses, m.bcc_addresses, m.reply_to, m.date, m.snippet, m.has_attachments, m.body_fetched, COALESCE(mm.is_seen, 0) as is_seen, m.header_hash, m.raw_size, m.gmail_message_id, m.gmail_thread_id, m.created_at, m.updated_at, m.category, m.category_source FROM message m LEFT JOIN message_mailbox mm ON mm.message_id = m.id WHERE m.id = ? LIMIT 1",
+                    "params": [
+                        5
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "id": 5,
+            "accountId": 1,
+            "threadId": 7,
+            "messageId": "<m5@x>",
+            "inReplyTo": null,
+            "references": null,
+            "subject": "S5",
+            "fromAddress": "a@x",
+            "fromName": "A",
+            "toAddresses": "[\"b@x\"]",
+            "ccAddresses": null,
+            "bccAddresses": null,
+            "replyTo": null,
+            "date": "2026-01-01",
+            "snippet": "hi",
+            "hasAttachments": true,
+            "bodyFetched": false,
+            "isSeen": true,
+            "headerHash": "h",
+            "rawSize": 10,
+            "gmailMessageId": null,
+            "gmailThreadId": null,
+            "createdAt": "c",
+            "updatedAt": "u",
+            "category": null,
+            "categorySource": null
+        },
+        "error": null
+    },
+    {
+        "name": "get missing",
+        "verb": "get",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [],
+                    "rowCount": 0
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT m.id, m.account_id, m.thread_id, m.message_id, m.in_reply_to, m.\"references\", m.subject, m.from_address, m.from_name, m.to_addresses, m.cc_addresses, m.bcc_addresses, m.reply_to, m.date, m.snippet, m.has_attachments, m.body_fetched, COALESCE(mm.is_seen, 0) as is_seen, m.header_hash, m.raw_size, m.gmail_message_id, m.gmail_thread_id, m.created_at, m.updated_at, m.category, m.category_source FROM message m LEFT JOIN message_mailbox mm ON mm.message_id = m.id WHERE m.id = ? LIMIT 1",
+                    "params": [
+                        5
+                    ]
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "get error",
+        "verb": "get",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "err": "no db"
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT m.id, m.account_id, m.thread_id, m.message_id, m.in_reply_to, m.\"references\", m.subject, m.from_address, m.from_name, m.to_addresses, m.cc_addresses, m.bcc_addresses, m.reply_to, m.date, m.snippet, m.has_attachments, m.body_fetched, COALESCE(mm.is_seen, 0) as is_seen, m.header_hash, m.raw_size, m.gmail_message_id, m.gmail_thread_id, m.created_at, m.updated_at, m.category, m.category_source FROM message m LEFT JOIN message_mailbox mm ON mm.message_id = m.id WHERE m.id = ? LIMIT 1",
+                    "params": [
+                        5
+                    ]
+                }
+            }
+        ],
+        "result": null,
+        "error": "no db"
+    },
+    {
+        "name": "listMessages mailbox",
+        "verb": "listMessages",
+        "params": {
+            "mailboxId": 3
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 1,
+                            "account_id": 1,
+                            "thread_id": 7,
+                            "message_id": "<m1@x>",
+                            "in_reply_to": null,
+                            "references": null,
+                            "subject": "S1",
+                            "from_address": "a@x",
+                            "from_name": "A",
+                            "to_addresses": "[\"b@x\"]",
+                            "cc_addresses": null,
+                            "bcc_addresses": null,
+                            "reply_to": null,
+                            "date": "2026-01-01",
+                            "snippet": "hi",
+                            "has_attachments": 1,
+                            "body_fetched": 0,
+                            "is_seen": 1,
+                            "header_hash": "h",
+                            "raw_size": 10,
+                            "gmail_message_id": null,
+                            "gmail_thread_id": null,
+                            "created_at": "c",
+                            "updated_at": "u",
+                            "category": null,
+                            "category_source": null
+                        },
+                        {
+                            "id": 2,
+                            "account_id": 1,
+                            "thread_id": 7,
+                            "message_id": "<m2@x>",
+                            "in_reply_to": null,
+                            "references": null,
+                            "subject": "S2",
+                            "from_address": "a@x",
+                            "from_name": "A",
+                            "to_addresses": "[\"b@x\"]",
+                            "cc_addresses": null,
+                            "bcc_addresses": null,
+                            "reply_to": null,
+                            "date": "2026-01-01",
+                            "snippet": "hi",
+                            "has_attachments": 0,
+                            "body_fetched": 1,
+                            "is_seen": 0,
+                            "header_hash": "h",
+                            "raw_size": 10,
+                            "gmail_message_id": null,
+                            "gmail_thread_id": null,
+                            "created_at": "c",
+                            "updated_at": "u",
+                            "category": null,
+                            "category_source": null
+                        }
+                    ],
+                    "rowCount": 2
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT m.id, m.account_id, m.thread_id, m.message_id, m.in_reply_to, m.\"references\", m.subject, m.from_address, m.from_name, m.to_addresses, m.cc_addresses, m.bcc_addresses, m.reply_to, m.date, m.snippet, m.has_attachments, m.body_fetched, COALESCE(mm.is_seen, 0) as is_seen, m.header_hash, m.raw_size, m.gmail_message_id, m.gmail_thread_id, m.created_at, m.updated_at, m.category, m.category_source FROM message m JOIN message_mailbox mm ON mm.message_id = m.id WHERE mm.mailbox_id = ? ORDER BY m.date IS NULL, m.date DESC LIMIT ? OFFSET ?",
+                    "params": [
+                        3,
+                        50,
+                        0
+                    ]
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 1,
+                "accountId": 1,
+                "threadId": 7,
+                "messageId": "<m1@x>",
+                "inReplyTo": null,
+                "references": null,
+                "subject": "S1",
+                "fromAddress": "a@x",
+                "fromName": "A",
+                "toAddresses": "[\"b@x\"]",
+                "ccAddresses": null,
+                "bccAddresses": null,
+                "replyTo": null,
+                "date": "2026-01-01",
+                "snippet": "hi",
+                "hasAttachments": true,
+                "bodyFetched": false,
+                "isSeen": true,
+                "headerHash": "h",
+                "rawSize": 10,
+                "gmailMessageId": null,
+                "gmailThreadId": null,
+                "createdAt": "c",
+                "updatedAt": "u",
+                "category": null,
+                "categorySource": null
+            },
+            {
+                "id": 2,
+                "accountId": 1,
+                "threadId": 7,
+                "messageId": "<m2@x>",
+                "inReplyTo": null,
+                "references": null,
+                "subject": "S2",
+                "fromAddress": "a@x",
+                "fromName": "A",
+                "toAddresses": "[\"b@x\"]",
+                "ccAddresses": null,
+                "bccAddresses": null,
+                "replyTo": null,
+                "date": "2026-01-01",
+                "snippet": "hi",
+                "hasAttachments": false,
+                "bodyFetched": true,
+                "isSeen": false,
+                "headerHash": "h",
+                "rawSize": 10,
+                "gmailMessageId": null,
+                "gmailThreadId": null,
+                "createdAt": "c",
+                "updatedAt": "u",
+                "category": null,
+                "categorySource": null
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "listMessages paged",
+        "verb": "listMessages",
+        "params": {
+            "mailboxId": 3,
+            "limit": 10,
+            "offset": 20
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [],
+                    "rowCount": 0
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT m.id, m.account_id, m.thread_id, m.message_id, m.in_reply_to, m.\"references\", m.subject, m.from_address, m.from_name, m.to_addresses, m.cc_addresses, m.bcc_addresses, m.reply_to, m.date, m.snippet, m.has_attachments, m.body_fetched, COALESCE(mm.is_seen, 0) as is_seen, m.header_hash, m.raw_size, m.gmail_message_id, m.gmail_thread_id, m.created_at, m.updated_at, m.category, m.category_source FROM message m JOIN message_mailbox mm ON mm.message_id = m.id WHERE mm.mailbox_id = ? ORDER BY m.date IS NULL, m.date DESC LIMIT ? OFFSET ?",
+                    "params": [
+                        3,
+                        10,
+                        20
+                    ]
+                }
+            }
+        ],
+        "result": [],
+        "error": null
+    },
+    {
+        "name": "listMessages thread",
+        "verb": "listMessages",
+        "params": {
+            "mailboxId": 3,
+            "threadId": 7,
+            "limit": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 9,
+                            "account_id": 1,
+                            "thread_id": 7,
+                            "message_id": "<m9@x>",
+                            "in_reply_to": null,
+                            "references": null,
+                            "subject": "S9",
+                            "from_address": "a@x",
+                            "from_name": "A",
+                            "to_addresses": "[\"b@x\"]",
+                            "cc_addresses": null,
+                            "bcc_addresses": null,
+                            "reply_to": null,
+                            "date": "2026-01-01",
+                            "snippet": "hi",
+                            "has_attachments": 1,
+                            "body_fetched": 0,
+                            "is_seen": 1,
+                            "header_hash": "h",
+                            "raw_size": 10,
+                            "gmail_message_id": null,
+                            "gmail_thread_id": null,
+                            "created_at": "c",
+                            "updated_at": "u",
+                            "category": null,
+                            "category_source": null
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT m.id, m.account_id, m.thread_id, m.message_id, m.in_reply_to, m.\"references\", m.subject, m.from_address, m.from_name, m.to_addresses, m.cc_addresses, m.bcc_addresses, m.reply_to, m.date, m.snippet, m.has_attachments, m.body_fetched, COALESCE(mm.is_seen, 0) as is_seen, m.header_hash, m.raw_size, m.gmail_message_id, m.gmail_thread_id, m.created_at, m.updated_at, m.category, m.category_source FROM message m LEFT JOIN message_mailbox mm ON mm.message_id = m.id WHERE m.thread_id = ? GROUP BY m.id ORDER BY m.date IS NULL, m.date ASC LIMIT ? OFFSET ?",
+                    "params": [
+                        7,
+                        5,
+                        0
+                    ]
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 9,
+                "accountId": 1,
+                "threadId": 7,
+                "messageId": "<m9@x>",
+                "inReplyTo": null,
+                "references": null,
+                "subject": "S9",
+                "fromAddress": "a@x",
+                "fromName": "A",
+                "toAddresses": "[\"b@x\"]",
+                "ccAddresses": null,
+                "bccAddresses": null,
+                "replyTo": null,
+                "date": "2026-01-01",
+                "snippet": "hi",
+                "hasAttachments": true,
+                "bodyFetched": false,
+                "isSeen": true,
+                "headerHash": "h",
+                "rawSize": 10,
+                "gmailMessageId": null,
+                "gmailThreadId": null,
+                "createdAt": "c",
+                "updatedAt": "u",
+                "category": null,
+                "categorySource": null
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "search mailbox",
+        "verb": "search",
+        "params": {
+            "accountId": 1,
+            "query": "hello",
+            "mailboxId": 3
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 1,
+                            "account_id": 1,
+                            "thread_id": 7,
+                            "message_id": "<m1@x>",
+                            "in_reply_to": null,
+                            "references": null,
+                            "subject": "S1",
+                            "from_address": "a@x",
+                            "from_name": "A",
+                            "to_addresses": "[\"b@x\"]",
+                            "cc_addresses": null,
+                            "bcc_addresses": null,
+                            "reply_to": null,
+                            "date": "2026-01-01",
+                            "snippet": "hi",
+                            "has_attachments": 1,
+                            "body_fetched": 0,
+                            "is_seen": 1,
+                            "header_hash": "h",
+                            "raw_size": 10,
+                            "gmail_message_id": null,
+                            "gmail_thread_id": null,
+                            "created_at": "c",
+                            "updated_at": "u",
+                            "category": null,
+                            "category_source": null
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT m.id, m.account_id, m.thread_id, m.message_id, m.in_reply_to, m.\"references\", m.subject, m.from_address, m.from_name, m.to_addresses, m.cc_addresses, m.bcc_addresses, m.reply_to, m.date, m.snippet, m.has_attachments, m.body_fetched, COALESCE(mm.is_seen, 0) as is_seen, m.header_hash, m.raw_size, m.gmail_message_id, m.gmail_thread_id, m.created_at, m.updated_at, m.category, m.category_source FROM message m JOIN message_fts ON message_fts.rowid = m.id JOIN message_mailbox mm ON mm.message_id = m.id WHERE message_fts MATCH ? AND m.account_id = ? AND mm.mailbox_id = ? ORDER BY rank LIMIT ?",
+                    "params": [
+                        "hello",
+                        1,
+                        3,
+                        50
+                    ]
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 1,
+                "accountId": 1,
+                "threadId": 7,
+                "messageId": "<m1@x>",
+                "inReplyTo": null,
+                "references": null,
+                "subject": "S1",
+                "fromAddress": "a@x",
+                "fromName": "A",
+                "toAddresses": "[\"b@x\"]",
+                "ccAddresses": null,
+                "bccAddresses": null,
+                "replyTo": null,
+                "date": "2026-01-01",
+                "snippet": "hi",
+                "hasAttachments": true,
+                "bodyFetched": false,
+                "isSeen": true,
+                "headerHash": "h",
+                "rawSize": 10,
+                "gmailMessageId": null,
+                "gmailThreadId": null,
+                "createdAt": "c",
+                "updatedAt": "u",
+                "category": null,
+                "categorySource": null
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "search all",
+        "verb": "search",
+        "params": {
+            "accountId": 1,
+            "query": "hello",
+            "limit": 3
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 2,
+                            "account_id": 1,
+                            "thread_id": 7,
+                            "message_id": "<m2@x>",
+                            "in_reply_to": null,
+                            "references": null,
+                            "subject": "S2",
+                            "from_address": "a@x",
+                            "from_name": "A",
+                            "to_addresses": "[\"b@x\"]",
+                            "cc_addresses": null,
+                            "bcc_addresses": null,
+                            "reply_to": null,
+                            "date": "2026-01-01",
+                            "snippet": "hi",
+                            "has_attachments": 1,
+                            "body_fetched": 0,
+                            "is_seen": 0,
+                            "header_hash": "h",
+                            "raw_size": 10,
+                            "gmail_message_id": null,
+                            "gmail_thread_id": null,
+                            "created_at": "c",
+                            "updated_at": "u",
+                            "category": null,
+                            "category_source": null
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT m.id, m.account_id, m.thread_id, m.message_id, m.in_reply_to, m.\"references\", m.subject, m.from_address, m.from_name, m.to_addresses, m.cc_addresses, m.bcc_addresses, m.reply_to, m.date, m.snippet, m.has_attachments, m.body_fetched, 0 as is_seen, m.header_hash, m.raw_size, m.gmail_message_id, m.gmail_thread_id, m.created_at, m.updated_at, m.category, m.category_source FROM message m JOIN message_fts ON message_fts.rowid = m.id WHERE message_fts MATCH ? AND m.account_id = ? ORDER BY rank LIMIT ?",
+                    "params": [
+                        "hello",
+                        1,
+                        3
+                    ]
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 2,
+                "accountId": 1,
+                "threadId": 7,
+                "messageId": "<m2@x>",
+                "inReplyTo": null,
+                "references": null,
+                "subject": "S2",
+                "fromAddress": "a@x",
+                "fromName": "A",
+                "toAddresses": "[\"b@x\"]",
+                "ccAddresses": null,
+                "bccAddresses": null,
+                "replyTo": null,
+                "date": "2026-01-01",
+                "snippet": "hi",
+                "hasAttachments": true,
+                "bodyFetched": false,
+                "isSeen": false,
+                "headerHash": "h",
+                "rawSize": 10,
+                "gmailMessageId": null,
+                "gmailThreadId": null,
+                "createdAt": "c",
+                "updatedAt": "u",
+                "category": null,
+                "categorySource": null
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "getThread found",
+        "verb": "getThread",
+        "params": {
+            "threadId": 7
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 7,
+                            "account_id": 1,
+                            "gmail_thread_id": null,
+                            "subject": "T",
+                            "message_count": 3,
+                            "latest_date": null,
+                            "normalized_subject": "t",
+                            "created_at": "c",
+                            "updated_at": "u"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, gmail_thread_id, subject, message_count, latest_date, normalized_subject, created_at, updated_at FROM thread WHERE id = ?",
+                    "params": [
+                        7
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "id": 7,
+            "accountId": 1,
+            "gmailThreadId": null,
+            "subject": "T",
+            "messageCount": 3,
+            "latestDate": "",
+            "normalizedSubject": "t",
+            "createdAt": "c",
+            "updatedAt": "u"
+        },
+        "error": null
+    },
+    {
+        "name": "getThread missing",
+        "verb": "getThread",
+        "params": {
+            "threadId": 7
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [],
+                    "rowCount": 0
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, gmail_thread_id, subject, message_count, latest_date, normalized_subject, created_at, updated_at FROM thread WHERE id = ?",
+                    "params": [
+                        7
+                    ]
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "getBody none",
+        "verb": "getBody",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [],
+                    "rowCount": 0
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT message_id, body_text, body_html, raw_headers, body_blob_sha256 FROM message_body WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "getBody inline",
+        "verb": "getBody",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "message_id": 5,
+                            "body_text": "t",
+                            "body_html": "<p>",
+                            "raw_headers": "H",
+                            "body_blob_sha256": null
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT message_id, body_text, body_html, raw_headers, body_blob_sha256 FROM message_body WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "messageId": 5,
+            "bodyText": "t",
+            "bodyHtml": "<p>",
+            "rawHeaders": "H"
+        },
+        "error": null
+    },
+    {
+        "name": "getBody blob",
+        "verb": "getBody",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "message_id": 5,
+                            "body_text": null,
+                            "body_html": null,
+                            "raw_headers": null,
+                            "body_blob_sha256": "abababababababababababababababababababababababababababababababab"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            },
+            {
+                "ok": {
+                    "bytesBase64": "eyJ0ZXh0IjoiaMOpbGxvIiwiaHRtbCI6IjxiPng8L2I+In0="
+                }
+            },
+            {
+                "ok": {
+                    "rowsAffected": 1,
+                    "lastInsertId": null
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT message_id, body_text, body_html, raw_headers, body_blob_sha256 FROM message_body WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            },
+            {
+                "op": "mail.blobGet",
+                "params": {
+                    "sha256": "abababababababababababababababababababababababababababababababab"
+                }
+            },
+            {
+                "op": "mail.dbExec",
+                "params": {
+                    "sql": "UPDATE message_body SET last_accessed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "messageId": 5,
+            "bodyText": "héllo",
+            "bodyHtml": "<b>x</b>",
+            "rawHeaders": null
+        },
+        "error": null
+    },
+    {
+        "name": "getBody blob partial",
+        "verb": "getBody",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "message_id": 5,
+                            "body_text": "old",
+                            "body_html": "old",
+                            "raw_headers": "H",
+                            "body_blob_sha256": "cd"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            },
+            {
+                "ok": {
+                    "bytesBase64": "eyJ0ZXh0Ijoib25seSJ9"
+                }
+            },
+            {
+                "err": "exec denied"
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT message_id, body_text, body_html, raw_headers, body_blob_sha256 FROM message_body WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            },
+            {
+                "op": "mail.blobGet",
+                "params": {
+                    "sha256": "cd"
+                }
+            },
+            {
+                "op": "mail.dbExec",
+                "params": {
+                    "sql": "UPDATE message_body SET last_accessed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "messageId": 5,
+            "bodyText": "only",
+            "bodyHtml": null,
+            "rawHeaders": "H"
+        },
+        "error": null
+    },
+    {
+        "name": "getBody blob null b64",
+        "verb": "getBody",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "message_id": 5,
+                            "body_text": null,
+                            "body_html": null,
+                            "raw_headers": null,
+                            "body_blob_sha256": "ef"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            },
+            {
+                "ok": {
+                    "bytesBase64": null
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT message_id, body_text, body_html, raw_headers, body_blob_sha256 FROM message_body WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            },
+            {
+                "op": "mail.blobGet",
+                "params": {
+                    "sha256": "ef"
+                }
+            }
+        ],
+        "result": null,
+        "error": "Unexpected end of JSON input"
+    },
+    {
+        "name": "getBody blob error",
+        "verb": "getBody",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "message_id": 5,
+                            "body_text": null,
+                            "body_html": null,
+                            "raw_headers": null,
+                            "body_blob_sha256": "ef"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            },
+            {
+                "err": "blob missing"
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT message_id, body_text, body_html, raw_headers, body_blob_sha256 FROM message_body WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            },
+            {
+                "op": "mail.blobGet",
+                "params": {
+                    "sha256": "ef"
+                }
+            }
+        ],
+        "result": null,
+        "error": "blob missing"
+    },
+    {
+        "name": "getBody blob json null",
+        "verb": "getBody",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "message_id": 5,
+                            "body_text": null,
+                            "body_html": null,
+                            "raw_headers": null,
+                            "body_blob_sha256": "ef"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            },
+            {
+                "ok": {
+                    "bytesBase64": "bnVsbA=="
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT message_id, body_text, body_html, raw_headers, body_blob_sha256 FROM message_body WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            },
+            {
+                "op": "mail.blobGet",
+                "params": {
+                    "sha256": "ef"
+                }
+            }
+        ],
+        "result": null,
+        "error": "Cannot read properties of null (reading 'text')"
+    },
+    {
+        "name": "getBody blob whitespace b64",
+        "verb": "getBody",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "message_id": 5,
+                            "body_text": null,
+                            "body_html": null,
+                            "raw_headers": null,
+                            "body_blob_sha256": "ef"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            },
+            {
+                "ok": {
+                    "bytesBase64": " eyJ0ZXh0IjpudWxsLCJodG1sIjoiaCJ9\n"
+                }
+            },
+            {
+                "ok": {
+                    "rowsAffected": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT message_id, body_text, body_html, raw_headers, body_blob_sha256 FROM message_body WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            },
+            {
+                "op": "mail.blobGet",
+                "params": {
+                    "sha256": "ef"
+                }
+            },
+            {
+                "op": "mail.dbExec",
+                "params": {
+                    "sql": "UPDATE message_body SET last_accessed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "messageId": 5,
+            "bodyText": null,
+            "bodyHtml": "h",
+            "rawHeaders": null
+        },
+        "error": null
+    },
+    {
+        "name": "listAccounts",
+        "verb": "listAccounts",
+        "params": {},
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 1,
+                            "email": "a@x",
+                            "display_name": null,
+                            "provider": "gmail",
+                            "auth_method": "oauth2",
+                            "is_active": 1,
+                            "auth_status": null,
+                            "created_at": "c",
+                            "updated_at": "u"
+                        },
+                        {
+                            "id": 2,
+                            "email": "b@x",
+                            "display_name": "B",
+                            "provider": "imap",
+                            "auth_method": "password",
+                            "is_active": 0,
+                            "auth_status": "expired",
+                            "created_at": "c",
+                            "updated_at": "u"
+                        }
+                    ],
+                    "rowCount": 2
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, email, display_name, provider, auth_method, is_active, auth_status, created_at, updated_at FROM account ORDER BY id",
+                    "params": []
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 1,
+                "email": "a@x",
+                "displayName": null,
+                "provider": "gmail",
+                "authMethod": "o_auth2",
+                "isActive": true,
+                "authStatus": "ok",
+                "createdAt": "c",
+                "updatedAt": "u"
+            },
+            {
+                "id": 2,
+                "email": "b@x",
+                "displayName": "B",
+                "provider": "imap",
+                "authMethod": "password",
+                "isActive": false,
+                "authStatus": "expired",
+                "createdAt": "c",
+                "updatedAt": "u"
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "listMailboxes",
+        "verb": "listMailboxes",
+        "params": {
+            "accountId": 1
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 3,
+                            "account_id": 1,
+                            "name": "INBOX",
+                            "path": "INBOX",
+                            "delimiter": "/",
+                            "role": "inbox",
+                            "total_messages": 10,
+                            "unseen_count": 2,
+                            "uidvalidity": 5,
+                            "last_uid": 9,
+                            "modseq": null,
+                            "is_subscribed": 1,
+                            "server_mailbox_id": null,
+                            "created_at": "c",
+                            "updated_at": "u"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, name, path, delimiter, role, total_messages, unseen_count, uidvalidity, last_uid, modseq, is_subscribed, server_mailbox_id, created_at, updated_at FROM mailbox WHERE account_id = ? ORDER BY path",
+                    "params": [
+                        1
+                    ]
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 3,
+                "accountId": 1,
+                "name": "INBOX",
+                "path": "INBOX",
+                "delimiter": "/",
+                "role": "inbox",
+                "totalMessages": 10,
+                "unseenCount": 2,
+                "uidvalidity": 5,
+                "lastUid": 9,
+                "modseq": null,
+                "isSubscribed": true,
+                "serverMailboxId": null,
+                "createdAt": "c",
+                "updatedAt": "u"
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "listMailboxes error",
+        "verb": "listMailboxes",
+        "params": {
+            "accountId": 1
+        },
+        "replies": [
+            {
+                "err": "authorizer denied"
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, name, path, delimiter, role, total_messages, unseen_count, uidvalidity, last_uid, modseq, is_subscribed, server_mailbox_id, created_at, updated_at FROM mailbox WHERE account_id = ? ORDER BY path",
+                    "params": [
+                        1
+                    ]
+                }
+            }
+        ],
+        "result": null,
+        "error": "authorizer denied"
+    },
+    {
+        "name": "listContacts default",
+        "verb": "listContacts",
+        "params": {
+            "accountId": 1
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 1,
+                            "account_id": 1,
+                            "email": "c@x",
+                            "name": null,
+                            "frequency": 4,
+                            "last_seen": null,
+                            "origin": "inbound",
+                            "is_blocked": 0,
+                            "created_at": "c"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, email, name, frequency, last_seen, origin, is_blocked, created_at FROM contact WHERE account_id = ? ORDER BY frequency DESC LIMIT ? OFFSET ?",
+                    "params": [
+                        1,
+                        50,
+                        0
+                    ]
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 1,
+                "accountId": 1,
+                "email": "c@x",
+                "name": null,
+                "frequency": 4,
+                "lastSeen": null,
+                "origin": "inbound",
+                "isBlocked": false,
+                "createdAt": "c"
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "listContacts query",
+        "verb": "listContacts",
+        "params": {
+            "accountId": 1,
+            "query": "bob",
+            "limit": 5,
+            "offset": 10
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [],
+                    "rowCount": 0
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, email, name, frequency, last_seen, origin, is_blocked, created_at FROM contact WHERE account_id = ? AND (email LIKE ? OR name LIKE ?) ORDER BY frequency DESC LIMIT ? OFFSET ?",
+                    "params": [
+                        1,
+                        "%bob%",
+                        "%bob%",
+                        5,
+                        10
+                    ]
+                }
+            }
+        ],
+        "result": [],
+        "error": null
+    },
+    {
+        "name": "listContacts empty query",
+        "verb": "listContacts",
+        "params": {
+            "accountId": 1,
+            "query": ""
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [],
+                    "rowCount": 0
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, email, name, frequency, last_seen, origin, is_blocked, created_at FROM contact WHERE account_id = ? ORDER BY frequency DESC LIMIT ? OFFSET ?",
+                    "params": [
+                        1,
+                        50,
+                        0
+                    ]
+                }
+            }
+        ],
+        "result": [],
+        "error": null
+    },
+    {
+        "name": "listDrafts",
+        "verb": "listDrafts",
+        "params": {
+            "accountId": 1
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 1,
+                            "account_id": 1,
+                            "identity_id": null,
+                            "in_reply_to_message_id": 4,
+                            "subject": "D",
+                            "to_addresses": "[]",
+                            "cc_addresses": null,
+                            "bcc_addresses": null,
+                            "body_text": "b",
+                            "body_html": null,
+                            "is_reply": 1,
+                            "is_forward": 0,
+                            "imap_uid": null,
+                            "imap_mailbox_id": null,
+                            "created_at": "c",
+                            "updated_at": "u"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, identity_id, in_reply_to_message_id, subject, to_addresses, cc_addresses, bcc_addresses, body_text, body_html, is_reply, is_forward, imap_uid, imap_mailbox_id, created_at, updated_at FROM draft WHERE account_id = ? ORDER BY updated_at DESC",
+                    "params": [
+                        1
+                    ]
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 1,
+                "accountId": 1,
+                "identityId": null,
+                "inReplyToMessageId": 4,
+                "subject": "D",
+                "toAddresses": "[]",
+                "ccAddresses": null,
+                "bccAddresses": null,
+                "bodyText": "b",
+                "bodyHtml": null,
+                "isReply": true,
+                "isForward": false,
+                "imapUid": null,
+                "imapMailboxId": null,
+                "createdAt": "c",
+                "updatedAt": "u"
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "listViews",
+        "verb": "listViews",
+        "params": {},
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 1,
+                            "name": "V",
+                            "filter_json": "{}",
+                            "sort_json": null,
+                            "created_at": "c",
+                            "updated_at": "u"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, name, filter_json, sort_json, created_at, updated_at FROM email_view ORDER BY name",
+                    "params": []
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 1,
+                "name": "V",
+                "filterJson": "{}",
+                "sortJson": null,
+                "createdAt": "c",
+                "updatedAt": "u"
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "getAttachments",
+        "verb": "getAttachments",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 1,
+                            "message_id": 5,
+                            "filename": "a.pdf",
+                            "mime_type": "application/pdf",
+                            "size": 9,
+                            "content_id": null,
+                            "is_inline": 0,
+                            "blob_sha256": null,
+                            "created_at": "c"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, message_id, filename, mime_type, size, content_id, is_inline, blob_sha256, created_at FROM attachment WHERE message_id = ?",
+                    "params": [
+                        5
+                    ]
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 1,
+                "messageId": 5,
+                "filename": "a.pdf",
+                "mimeType": "application/pdf",
+                "size": 9,
+                "contentId": null,
+                "isInline": false,
+                "blobSha256": null,
+                "createdAt": "c"
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "listAttachmentParts",
+        "verb": "listAttachmentParts",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "part_spec": "2",
+                            "filename": "a.pdf",
+                            "media_type": "application/pdf",
+                            "content_id": null,
+                            "octets": 9,
+                            "is_inline": 0,
+                            "downloaded_blob_sha256": "x",
+                            "attachment_id": 4,
+                            "offline_pinned": 1
+                        },
+                        {
+                            "part_spec": "3.1",
+                            "filename": null,
+                            "media_type": "image/png",
+                            "content_id": "<c>",
+                            "octets": 1,
+                            "is_inline": 1,
+                            "downloaded_blob_sha256": null,
+                            "attachment_id": null,
+                            "offline_pinned": null
+                        },
+                        {
+                            "part_spec": "4",
+                            "filename": "b",
+                            "media_type": "x/y",
+                            "content_id": null,
+                            "octets": 2,
+                            "is_inline": 0,
+                            "downloaded_blob_sha256": "y",
+                            "attachment_id": 5,
+                            "offline_pinned": 0
+                        }
+                    ],
+                    "rowCount": 3
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT\n  p.part_spec,\n  p.filename,\n  p.media_type,\n  p.content_id,\n  p.octets,\n  p.is_inline,\n  p.downloaded_blob_sha256,\n  (\n    SELECT a.id FROM attachment a\n    WHERE a.message_id = p.message_id AND a.blob_sha256 = p.downloaded_blob_sha256\n    ORDER BY a.id ASC LIMIT 1\n  ) AS attachment_id,\n  (\n    SELECT a.offline_pinned FROM attachment a\n    WHERE a.message_id = p.message_id AND a.blob_sha256 = p.downloaded_blob_sha256\n    ORDER BY a.id ASC LIMIT 1\n  ) AS offline_pinned\nFROM message_mime_part p\nWHERE p.message_id = ?\n  AND (p.disposition = 'attachment' OR (p.filename IS NOT NULL AND p.media_type NOT LIKE 'text/%'))\nORDER BY p.id ASC",
+                    "params": [
+                        5
+                    ]
+                }
+            }
+        ],
+        "result": [
+            {
+                "partSpec": "2",
+                "filename": "a.pdf",
+                "mimeType": "application/pdf",
+                "contentId": null,
+                "size": 9,
+                "isInline": false,
+                "downloaded": true,
+                "attachmentId": 4,
+                "offlinePinned": true
+            },
+            {
+                "partSpec": "3.1",
+                "filename": null,
+                "mimeType": "image/png",
+                "contentId": "<c>",
+                "size": 1,
+                "isInline": true,
+                "downloaded": false,
+                "attachmentId": null,
+                "offlinePinned": false
+            },
+            {
+                "partSpec": "4",
+                "filename": "b",
+                "mimeType": "x/y",
+                "contentId": null,
+                "size": 2,
+                "isInline": false,
+                "downloaded": true,
+                "attachmentId": 5,
+                "offlinePinned": false
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "setCategory",
+        "verb": "setCategory",
+        "params": {
+            "input": {
+                "messageIds": [
+                    1,
+                    2,
+                    3
+                ],
+                "category": "person"
+            }
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rowsAffected": 3,
+                    "lastInsertId": null
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbExec",
+                "params": {
+                    "sql": "UPDATE message SET category = ?, category_source = 'user', updated_at = datetime('now') WHERE id IN (?,?,?)",
+                    "params": [
+                        "person",
+                        1,
+                        2,
+                        3
+                    ]
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "setCategory error",
+        "verb": "setCategory",
+        "params": {
+            "input": {
+                "messageIds": [
+                    1
+                ],
+                "category": "newsletter"
+            }
+        },
+        "replies": [
+            {
+                "err": "column denied"
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbExec",
+                "params": {
+                    "sql": "UPDATE message SET category = ?, category_source = 'user', updated_at = datetime('now') WHERE id IN (?)",
+                    "params": [
+                        "newsletter",
+                        1
+                    ]
+                }
+            }
+        ],
+        "result": null,
+        "error": "column denied"
+    },
+    {
+        "name": "createTag found",
+        "verb": "createTag",
+        "params": {
+            "input": {
+                "accountId": 1,
+                "name": "Work"
+            }
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rowsAffected": 1,
+                    "lastInsertId": 8
+                }
+            },
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 8,
+                            "account_id": 1,
+                            "name": "Work",
+                            "color": null,
+                            "created_at": "c"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbExec",
+                "params": {
+                    "sql": "INSERT OR IGNORE INTO tag (account_id, name, color) VALUES (?, ?, ?)",
+                    "params": [
+                        1,
+                        "Work",
+                        null
+                    ]
+                }
+            },
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, name, color, created_at FROM tag WHERE account_id = ? AND name = ? LIMIT 1",
+                    "params": [
+                        1,
+                        "Work"
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "id": 8,
+            "accountId": 1,
+            "name": "Work",
+            "color": null,
+            "createdAt": "c"
+        },
+        "error": null
+    },
+    {
+        "name": "createTag color missing row",
+        "verb": "createTag",
+        "params": {
+            "input": {
+                "accountId": 1,
+                "name": "Home",
+                "color": "#fff"
+            }
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rowsAffected": 0,
+                    "lastInsertId": null
+                }
+            },
+            {
+                "ok": {
+                    "rows": [],
+                    "rowCount": 0
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbExec",
+                "params": {
+                    "sql": "INSERT OR IGNORE INTO tag (account_id, name, color) VALUES (?, ?, ?)",
+                    "params": [
+                        1,
+                        "Home",
+                        "#fff"
+                    ]
+                }
+            },
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, name, color, created_at FROM tag WHERE account_id = ? AND name = ? LIMIT 1",
+                    "params": [
+                        1,
+                        "Home"
+                    ]
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "createTag color null",
+        "verb": "createTag",
+        "params": {
+            "input": {
+                "accountId": 1,
+                "name": "X",
+                "color": null
+            }
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rowsAffected": 0
+                }
+            },
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 9,
+                            "account_id": 1,
+                            "name": "X",
+                            "color": null,
+                            "created_at": "c"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbExec",
+                "params": {
+                    "sql": "INSERT OR IGNORE INTO tag (account_id, name, color) VALUES (?, ?, ?)",
+                    "params": [
+                        1,
+                        "X",
+                        null
+                    ]
+                }
+            },
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, name, color, created_at FROM tag WHERE account_id = ? AND name = ? LIMIT 1",
+                    "params": [
+                        1,
+                        "X"
+                    ]
+                }
+            }
+        ],
+        "result": {
+            "id": 9,
+            "accountId": 1,
+            "name": "X",
+            "color": null,
+            "createdAt": "c"
+        },
+        "error": null
+    },
+    {
+        "name": "tagMessages",
+        "verb": "tagMessages",
+        "params": {
+            "input": {
+                "messageIds": [
+                    1,
+                    2
+                ],
+                "tagId": 8
+            }
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rowsAffected": 2
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbExec",
+                "params": {
+                    "sql": "INSERT OR IGNORE INTO message_tag (message_id, tag_id) VALUES (?, ?), (?, ?)",
+                    "params": [
+                        1,
+                        8,
+                        2,
+                        8
+                    ]
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "untagMessages",
+        "verb": "untagMessages",
+        "params": {
+            "input": {
+                "messageIds": [
+                    1,
+                    2,
+                    3
+                ],
+                "tagId": 8
+            }
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rowsAffected": 2
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbExec",
+                "params": {
+                    "sql": "DELETE FROM message_tag WHERE tag_id = ? AND message_id IN (?,?,?)",
+                    "params": [
+                        8,
+                        1,
+                        2,
+                        3
+                    ]
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "tagsForMessages",
+        "verb": "tagsForMessages",
+        "params": {
+            "messageIds": [
+                1,
+                2
+            ]
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "message_id": 1,
+                            "id": 8,
+                            "account_id": 1,
+                            "name": "Work",
+                            "color": "#f00",
+                            "created_at": "c"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT mt.message_id, t.id, t.account_id, t.name, t.color, t.created_at FROM message_tag mt JOIN tag t ON t.id = mt.tag_id WHERE mt.message_id IN (?,?) ORDER BY t.name",
+                    "params": [
+                        1,
+                        2
+                    ]
+                }
+            }
+        ],
+        "result": [
+            {
+                "messageId": 1,
+                "id": 8,
+                "accountId": 1,
+                "name": "Work",
+                "color": "#f00",
+                "createdAt": "c"
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "tagsForMessages one",
+        "verb": "tagsForMessages",
+        "params": {
+            "messageIds": [
+                4
+            ]
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [],
+                    "rowCount": 0
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT mt.message_id, t.id, t.account_id, t.name, t.color, t.created_at FROM message_tag mt JOIN tag t ON t.id = mt.tag_id WHERE mt.message_id IN (?) ORDER BY t.name",
+                    "params": [
+                        4
+                    ]
+                }
+            }
+        ],
+        "result": [],
+        "error": null
+    },
+    {
+        "name": "listTags",
+        "verb": "listTags",
+        "params": {
+            "accountId": 1
+        },
+        "replies": [
+            {
+                "ok": {
+                    "rows": [
+                        {
+                            "id": 8,
+                            "account_id": 1,
+                            "name": "Work",
+                            "color": null,
+                            "created_at": "c"
+                        }
+                    ],
+                    "rowCount": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.dbQuery",
+                "params": {
+                    "sql": "SELECT id, account_id, name, color, created_at FROM tag WHERE account_id = ? ORDER BY name",
+                    "params": [
+                        1
+                    ]
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 8,
+                "accountId": 1,
+                "name": "Work",
+                "color": null,
+                "createdAt": "c"
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "send",
+        "verb": "send",
+        "params": {
+            "input": {
+                "accountId": 1,
+                "to": [
+                    "b@x"
+                ],
+                "subject": "Hi",
+                "bodyText": "t",
+                "cc": [],
+                "attachmentIds": [
+                    3
+                ],
+                "draftId": 4
+            }
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.send",
+                "params": {
+                    "input": {
+                        "accountId": 1,
+                        "to": [
+                            "b@x"
+                        ],
+                        "cc": [],
+                        "subject": "Hi",
+                        "bodyText": "t",
+                        "attachmentIds": [
+                            3
+                        ],
+                        "draftId": 4
+                    }
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "send min",
+        "verb": "send",
+        "params": {
+            "input": {
+                "subject": "s",
+                "to": [
+                    "x@y"
+                ],
+                "accountId": 2
+            }
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.send",
+                "params": {
+                    "input": {
+                        "accountId": 2,
+                        "to": [
+                            "x@y"
+                        ],
+                        "subject": "s"
+                    }
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "send error",
+        "verb": "send",
+        "params": {
+            "input": {
+                "accountId": 1,
+                "to": [
+                    "b@x"
+                ],
+                "subject": "Hi"
+            }
+        },
+        "replies": [
+            {
+                "err": "SMTP auth failed"
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.send",
+                "params": {
+                    "input": {
+                        "accountId": 1,
+                        "to": [
+                            "b@x"
+                        ],
+                        "subject": "Hi"
+                    }
+                }
+            }
+        ],
+        "result": null,
+        "error": "SMTP auth failed"
+    },
+    {
+        "name": "sync",
+        "verb": "sync",
+        "params": {
+            "accountId": 1
+        },
+        "replies": [
+            {
+                "ok": {
+                    "started": true
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.startSync",
+                "params": {
+                    "accountId": 1
+                }
+            }
+        ],
+        "result": {
+            "started": true
+        },
+        "error": null
+    },
+    {
+        "name": "getOverview all",
+        "verb": "getOverview",
+        "params": {},
+        "replies": [
+            {
+                "ok": {
+                    "totals": 1
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.overview",
+                "params": {}
+            }
+        ],
+        "result": {
+            "totals": 1
+        },
+        "error": null
+    },
+    {
+        "name": "getOverview account",
+        "verb": "getOverview",
+        "params": {
+            "accountId": 1
+        },
+        "replies": [
+            {
+                "ok": {
+                    "totals": 2
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.overview",
+                "params": {
+                    "accountId": 1
+                }
+            }
+        ],
+        "result": {
+            "totals": 2
+        },
+        "error": null
+    },
+    {
+        "name": "getOverview null",
+        "verb": "getOverview",
+        "params": {
+            "accountId": null
+        },
+        "replies": [
+            {
+                "ok": {
+                    "totals": 3
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.overview",
+                "params": {
+                    "accountId": null
+                }
+            }
+        ],
+        "result": {
+            "totals": 3
+        },
+        "error": null
+    },
+    {
+        "name": "getTimeseries",
+        "verb": "getTimeseries",
+        "params": {
+            "accountId": 1,
+            "days": 30
+        },
+        "replies": [
+            {
+                "ok": {
+                    "days": []
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.timeseries",
+                "params": {
+                    "accountId": 1,
+                    "days": 30
+                }
+            }
+        ],
+        "result": {
+            "days": []
+        },
+        "error": null
+    },
+    {
+        "name": "getTimeseries null",
+        "verb": "getTimeseries",
+        "params": {
+            "days": null
+        },
+        "replies": [
+            {
+                "ok": {
+                    "days": []
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.timeseries",
+                "params": {
+                    "days": null
+                }
+            }
+        ],
+        "result": {
+            "days": []
+        },
+        "error": null
+    },
+    {
+        "name": "syncMailbox",
+        "verb": "syncMailbox",
+        "params": {
+            "accountId": 1,
+            "mailboxId": 3,
+            "jobType": "backfill"
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.syncMailbox",
+                "params": {
+                    "accountId": 1,
+                    "mailboxId": 3,
+                    "jobType": "backfill"
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "syncMailbox min",
+        "verb": "syncMailbox",
+        "params": {
+            "accountId": 1,
+            "mailboxId": 3
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.syncMailbox",
+                "params": {
+                    "accountId": 1,
+                    "mailboxId": 3
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "syncStatus strips",
+        "verb": "syncStatus",
+        "params": {
+            "accountId": 1
+        },
+        "replies": [
+            {
+                "ok": {
+                    "accountId": 1,
+                    "pending": 0,
+                    "running": 1,
+                    "completed": 2,
+                    "failed": 0,
+                    "total": 3,
+                    "runningMailbox": "INBOX",
+                    "lastSyncedAt": null,
+                    "lastError": null,
+                    "lastErrorAt": null,
+                    "backoffUntil": null,
+                    "extra": "drop",
+                    "health": {
+                        "lastAttemptAt": "a",
+                        "lastProgressAt": null,
+                        "lastSuccessAt": null,
+                        "lastError": null,
+                        "lastErrorAt": null,
+                        "nextRetryAt": null,
+                        "failedMailboxes": 0,
+                        "secret": "x"
+                    },
+                    "mailboxes": [
+                        {
+                            "id": 3,
+                            "role": "inbox",
+                            "name": "INBOX",
+                            "unseenCount": 1,
+                            "totalMessages": 5,
+                            "updatedAt": "u",
+                            "lastAttemptAt": null,
+                            "lastProgressAt": null,
+                            "lastSyncedAt": null,
+                            "lastError": null,
+                            "lastErrorAt": null,
+                            "nextRetryAt": null,
+                            "consecutiveFailures": 0,
+                            "providerError": "drop"
+                        }
+                    ]
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.syncStatus",
+                "params": {
+                    "accountId": 1
+                }
+            }
+        ],
+        "result": {
+            "accountId": 1,
+            "pending": 0,
+            "running": 1,
+            "completed": 2,
+            "failed": 0,
+            "total": 3,
+            "runningMailbox": "INBOX",
+            "lastSyncedAt": null,
+            "lastError": null,
+            "lastErrorAt": null,
+            "backoffUntil": null,
+            "health": {
+                "lastAttemptAt": "a",
+                "lastProgressAt": null,
+                "lastSuccessAt": null,
+                "lastError": null,
+                "lastErrorAt": null,
+                "nextRetryAt": null,
+                "failedMailboxes": 0
+            },
+            "mailboxes": [
+                {
+                    "id": 3,
+                    "role": "inbox",
+                    "name": "INBOX",
+                    "unseenCount": 1,
+                    "totalMessages": 5,
+                    "updatedAt": "u",
+                    "lastAttemptAt": null,
+                    "lastProgressAt": null,
+                    "lastSyncedAt": null,
+                    "lastError": null,
+                    "lastErrorAt": null,
+                    "nextRetryAt": null,
+                    "consecutiveFailures": 0
+                }
+            ]
+        },
+        "error": null
+    },
+    {
+        "name": "syncStatus error",
+        "verb": "syncStatus",
+        "params": {
+            "accountId": 1
+        },
+        "replies": [
+            {
+                "err": "no account"
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.syncStatus",
+                "params": {
+                    "accountId": 1
+                }
+            }
+        ],
+        "result": null,
+        "error": "no account"
+    },
+    {
+        "name": "repairSync",
+        "verb": "repairSync",
+        "params": {
+            "accountId": 1
+        },
+        "replies": [
+            {
+                "ok": {
+                    "requeued": 2,
+                    "extra": true
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.syncControl",
+                "params": {
+                    "op": "retryFailed",
+                    "accountId": 1
+                }
+            }
+        ],
+        "result": {
+            "requeued": 2
+        },
+        "error": null
+    },
+    {
+        "name": "setFlags",
+        "verb": "setFlags",
+        "params": {
+            "input": {
+                "messageIds": [
+                    1
+                ],
+                "mailboxId": 3,
+                "isSeen": true
+            }
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.setFlags",
+                "params": {
+                    "input": {
+                        "messageIds": [
+                            1
+                        ],
+                        "mailboxId": 3,
+                        "isSeen": true
+                    }
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "move",
+        "verb": "move",
+        "params": {
+            "input": {
+                "messageIds": [
+                    1,
+                    2
+                ],
+                "fromMailboxId": 3,
+                "toMailboxId": 4
+            }
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.moveMessages",
+                "params": {
+                    "input": {
+                        "messageIds": [
+                            1,
+                            2
+                        ],
+                        "fromMailboxId": 3,
+                        "toMailboxId": 4
+                    }
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "move error",
+        "verb": "move",
+        "params": {
+            "input": {
+                "messageIds": [
+                    1
+                ],
+                "fromMailboxId": 3,
+                "toMailboxId": 4
+            }
+        },
+        "replies": [
+            {
+                "err": "IMAP MOVE failed"
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.moveMessages",
+                "params": {
+                    "input": {
+                        "messageIds": [
+                            1
+                        ],
+                        "fromMailboxId": 3,
+                        "toMailboxId": 4
+                    }
+                }
+            }
+        ],
+        "result": null,
+        "error": "IMAP MOVE failed"
+    },
+    {
+        "name": "setOfflineCachePin",
+        "verb": "setOfflineCachePin",
+        "params": {
+            "messageId": 5,
+            "pinned": true
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.setOfflineCachePin",
+                "params": {
+                    "messageId": 5,
+                    "pinned": true
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "searchServer",
+        "verb": "searchServer",
+        "params": {
+            "accountId": 1,
+            "mailboxId": 3,
+            "query": "q",
+            "limit": 5
+        },
+        "replies": [
+            {
+                "ok": [
+                    {
+                        "id": 1
+                    }
+                ]
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.serverSearch",
+                "params": {
+                    "accountId": 1,
+                    "mailboxId": 3,
+                    "query": "q",
+                    "limit": 5
+                }
+            }
+        ],
+        "result": [
+            {
+                "id": 1
+            }
+        ],
+        "error": null
+    },
+    {
+        "name": "saveDraft defaults",
+        "verb": "saveDraft",
+        "params": {
+            "input": {
+                "accountId": 1,
+                "subject": "S",
+                "to": [
+                    "a@x"
+                ]
+            }
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": 4
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.saveDraft",
+                "params": {
+                    "input": {
+                        "accountId": 1,
+                        "to": [
+                            "a@x"
+                        ],
+                        "subject": "S",
+                        "isReply": false,
+                        "isForward": false
+                    }
+                }
+            }
+        ],
+        "result": {
+            "id": 4
+        },
+        "error": null
+    },
+    {
+        "name": "saveDraft full",
+        "verb": "saveDraft",
+        "params": {
+            "input": {
+                "accountId": 1,
+                "identityId": 2,
+                "to": [],
+                "cc": [
+                    "c@x"
+                ],
+                "bcc": [],
+                "subject": "S",
+                "bodyText": "t",
+                "bodyHtml": "<p>",
+                "inReplyToMessageId": 9,
+                "isReply": true,
+                "isForward": false,
+                "draftId": 4
+            }
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": 4
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.saveDraft",
+                "params": {
+                    "input": {
+                        "accountId": 1,
+                        "identityId": 2,
+                        "to": [],
+                        "cc": [
+                            "c@x"
+                        ],
+                        "bcc": [],
+                        "subject": "S",
+                        "bodyText": "t",
+                        "bodyHtml": "<p>",
+                        "inReplyToMessageId": 9,
+                        "isReply": true,
+                        "isForward": false,
+                        "draftId": 4
+                    }
+                }
+            }
+        ],
+        "result": {
+            "id": 4
+        },
+        "error": null
+    },
+    {
+        "name": "fetchBody",
+        "verb": "fetchBody",
+        "params": {
+            "messageId": 5
+        },
+        "replies": [
+            {
+                "ok": {
+                    "bodyText": "t",
+                    "bodyHtml": null
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.fetchBody",
+                "params": {
+                    "messageId": 5
+                }
+            }
+        ],
+        "result": {
+            "bodyText": "t",
+            "bodyHtml": null
+        },
+        "error": null
+    },
+    {
+        "name": "fetchBody full",
+        "verb": "fetchBody",
+        "params": {
+            "messageId": 5,
+            "mailboxId": 3,
+            "uid": 77
+        },
+        "replies": [
+            {
+                "ok": {
+                    "bodyText": "t"
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.fetchBody",
+                "params": {
+                    "messageId": 5,
+                    "mailboxId": 3,
+                    "uid": 77
+                }
+            }
+        ],
+        "result": {
+            "bodyText": "t"
+        },
+        "error": null
+    },
+    {
+        "name": "fetchAttachment min",
+        "verb": "fetchAttachment",
+        "params": {
+            "messageId": 5,
+            "partSpec": "2.1"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": 1,
+                    "messageId": 5,
+                    "filename": "a",
+                    "mimeType": "x/y",
+                    "size": 1,
+                    "contentId": null,
+                    "isInline": false,
+                    "blobSha256": "s",
+                    "createdAt": "c",
+                    "offlinePinned": true
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.fetchAttachment",
+                "params": {
+                    "messageId": 5,
+                    "partSpec": "2.1",
+                    "mailboxId": 0,
+                    "uid": 0
+                }
+            }
+        ],
+        "result": {
+            "id": 1,
+            "messageId": 5,
+            "filename": "a",
+            "mimeType": "x/y",
+            "size": 1,
+            "contentId": null,
+            "isInline": false,
+            "blobSha256": "s",
+            "createdAt": "c"
+        },
+        "error": null
+    },
+    {
+        "name": "fetchAttachment full",
+        "verb": "fetchAttachment",
+        "params": {
+            "messageId": 5,
+            "partSpec": "3",
+            "mailboxId": 3,
+            "uid": 8
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": 1,
+                    "messageId": 5,
+                    "filename": "a",
+                    "mimeType": "x/y",
+                    "size": 1,
+                    "contentId": null,
+                    "isInline": false,
+                    "blobSha256": "s",
+                    "createdAt": "c"
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.fetchAttachment",
+                "params": {
+                    "messageId": 5,
+                    "partSpec": "3",
+                    "mailboxId": 3,
+                    "uid": 8
+                }
+            }
+        ],
+        "result": {
+            "id": 1,
+            "messageId": 5,
+            "filename": "a",
+            "mimeType": "x/y",
+            "size": 1,
+            "contentId": null,
+            "isInline": false,
+            "blobSha256": "s",
+            "createdAt": "c"
+        },
+        "error": null
+    },
+    {
+        "name": "deleteDraft",
+        "verb": "deleteDraft",
+        "params": {
+            "draftId": 4
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.deleteDraft",
+                "params": {
+                    "draftId": 4
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "deleteMessages",
+        "verb": "deleteMessages",
+        "params": {
+            "messageIds": [
+                1,
+                2
+            ],
+            "mailboxId": 3
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.deleteMessages",
+                "params": {
+                    "messageIds": [
+                        1,
+                        2
+                    ],
+                    "mailboxId": 3
+                }
+            }
+        ],
+        "result": null,
+        "error": null
+    },
+    {
+        "name": "deleteMessages error",
+        "verb": "deleteMessages",
+        "params": {
+            "messageIds": [
+                1
+            ],
+            "mailboxId": 3
+        },
+        "replies": [
+            {
+                "err": "EXPUNGE failed"
+            }
+        ],
+        "calls": [
+            {
+                "op": "mail.deleteMessages",
+                "params": {
+                    "messageIds": [
+                        1
+                    ],
+                    "mailboxId": 3
+                }
+            }
+        ],
+        "result": null,
+        "error": "EXPUNGE failed"
+    },
+    {
+        "name": "extractKnowledge",
+        "verb": "extractKnowledge",
+        "params": {
+            "resourceId": "R1",
+            "providerRole": "knowledge",
+            "operation": "extractKnowledge",
+            "params": {
+                "unitKey": "inbox",
+                "offset": 0
+            }
+        },
+        "replies": [
+            {
+                "ok": {
+                    "bindingRef": "B1"
+                }
+            },
+            {
+                "ok": {
+                    "items": [
+                        {
+                            "sourceItemId": "m1",
+                            "sourceUri": "u",
+                            "title": "t",
+                            "text": "x",
+                            "extra": 1
+                        }
+                    ],
+                    "nextOffset": 1,
+                    "done": true,
+                    "truncated": false,
+                    "more": 2
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "session.bindCurrent",
+                "params": {
+                    "appletId": "@rightplace/email",
+                    "manifestId": "@rightplace/email"
+                }
+            },
+            {
+                "op": "mail.extractKnowledge",
+                "params": {
+                    "resourceId": "R1",
+                    "unitKey": "inbox",
+                    "offset": 0,
+                    "bindingRef": "B1"
+                }
+            }
+        ],
+        "result": {
+            "items": [
+                {
+                    "sourceItemId": "m1",
+                    "sourceUri": "u",
+                    "title": "t",
+                    "text": "x"
+                }
+            ],
+            "nextOffset": 1,
+            "done": true,
+            "truncated": false
+        },
+        "error": null
+    },
+    {
+        "name": "extractKnowledge bind error",
+        "verb": "extractKnowledge",
+        "params": {
+            "resourceId": "R1",
+            "providerRole": "knowledge",
+            "operation": "extractKnowledge",
+            "params": {
+                "unitKey": "inbox",
+                "offset": 3
+            }
+        },
+        "replies": [
+            {
+                "err": "native capabilities not granted"
+            }
+        ],
+        "calls": [
+            {
+                "op": "session.bindCurrent",
+                "params": {
+                    "appletId": "@rightplace/email",
+                    "manifestId": "@rightplace/email"
+                }
+            }
+        ],
+        "result": null,
+        "error": "native capabilities not granted"
+    },
+    {
+        "name": "extractKnowledge cmd error",
+        "verb": "extractKnowledge",
+        "params": {
+            "resourceId": "R1",
+            "providerRole": "knowledge",
+            "operation": "extractKnowledge",
+            "params": {
+                "unitKey": "u",
+                "offset": 3
+            }
+        },
+        "replies": [
+            {
+                "ok": {
+                    "bindingRef": "B2"
+                }
+            },
+            {
+                "err": "unit not found"
+            }
+        ],
+        "calls": [
+            {
+                "op": "session.bindCurrent",
+                "params": {
+                    "appletId": "@rightplace/email",
+                    "manifestId": "@rightplace/email"
+                }
+            },
+            {
+                "op": "mail.extractKnowledge",
+                "params": {
+                    "resourceId": "R1",
+                    "unitKey": "u",
+                    "offset": 3,
+                    "bindingRef": "B2"
+                }
+            }
+        ],
+        "result": null,
+        "error": "unit not found"
+    },
+    {
+        "name": "ctx full",
+        "verb": "getResourceContext",
+        "params": {
+            "resourceId": "R1"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": "R1",
+                    "name": "Work mail",
+                    "configJson": "{\"protocol\":\"imap\",\"emailAddress\":\"me@x\",\"username\":\"me\",\"imapHost\":\"imap.x\",\"imapPort\":993,\"smtpHost\":\"smtp.x\",\"smtpPort\":0,\"authType\":\"oauth2\",\"password\":\"SECRET\"}"
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "resources.get",
+                "params": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "result": {
+            "markdown": "# Email Mailbox\n\n- **Resource:** `R1`\n- **Name:** Work mail\n- **Protocol:** imap\n- **Address:** me@x\n- **Username:** me\n- **IMAP:** imap.x:993\n- **SMTP:** smtp.x\n- **Auth:** oauth2\n\n_Secrets are stored in the host vault and not echoed._\n"
+        },
+        "error": null
+    },
+    {
+        "name": "ctx list ok",
+        "verb": "getResourceContext",
+        "params": {
+            "resourceId": "R1"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": "R1",
+                    "name": "",
+                    "configJson": "{\"protocol\":\"pop\"}"
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "resources.get",
+                "params": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "result": {
+            "markdown": "# Email Mailbox\n\n- **Resource:** `R1`\n- **Protocol:** pop\n\n_Secrets are stored in the host vault and not echoed._\n"
+        },
+        "error": null
+    },
+    {
+        "name": "ctx list null item",
+        "verb": "getResourceContext",
+        "params": {
+            "resourceId": "R1"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": "R1",
+                    "name": "N",
+                    "configJson": "{}"
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "resources.get",
+                "params": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "result": {
+            "markdown": "# Email Mailbox\n\n- **Resource:** `R1`\n- **Name:** N\n\n_Secrets are stored in the host vault and not echoed._\n"
+        },
+        "error": null
+    },
+    {
+        "name": "ctx list not array",
+        "verb": "getResourceContext",
+        "params": {
+            "resourceId": "R1"
+        },
+        "replies": [
+            {
+                "ok": null
+            }
+        ],
+        "calls": [
+            {
+                "op": "resources.get",
+                "params": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "result": {
+            "markdown": "# Email Mailbox\n\n- **Resource:** `R1`\n- **Config:** _(unresolved)_\n\n_Secrets are stored in the host vault and not echoed._\n"
+        },
+        "error": null
+    },
+    {
+        "name": "ctx bad json",
+        "verb": "getResourceContext",
+        "params": {
+            "resourceId": "R1"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": "R1",
+                    "name": "N",
+                    "configJson": "not json"
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "resources.get",
+                "params": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "result": {
+            "markdown": "# Email Mailbox\n\n- **Resource:** `R1`\n- **Name:** N\n- **Config:** _(unresolved)_\n\n_Secrets are stored in the host vault and not echoed._\n"
+        },
+        "error": null
+    },
+    {
+        "name": "ctx json null",
+        "verb": "getResourceContext",
+        "params": {
+            "resourceId": "R1"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": "R1",
+                    "configJson": "null"
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "resources.get",
+                "params": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "result": {
+            "markdown": "# Email Mailbox\n\n- **Resource:** `R1`\n- **Config:** _(unresolved)_\n\n_Secrets are stored in the host vault and not echoed._\n"
+        },
+        "error": null
+    },
+    {
+        "name": "ctx json number",
+        "verb": "getResourceContext",
+        "params": {
+            "resourceId": "R1"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": "R1",
+                    "configJson": "5"
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "resources.get",
+                "params": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "result": {
+            "markdown": "# Email Mailbox\n\n- **Resource:** `R1`\n\n_Secrets are stored in the host vault and not echoed._\n"
+        },
+        "error": null
+    },
+    {
+        "name": "ctx json zero",
+        "verb": "getResourceContext",
+        "params": {
+            "resourceId": "R1"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": "R1",
+                    "configJson": "0"
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "resources.get",
+                "params": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "result": {
+            "markdown": "# Email Mailbox\n\n- **Resource:** `R1`\n- **Config:** _(unresolved)_\n\n_Secrets are stored in the host vault and not echoed._\n"
+        },
+        "error": null
+    },
+    {
+        "name": "ctx get error",
+        "verb": "getResourceContext",
+        "params": {
+            "resourceId": "R1"
+        },
+        "replies": [
+            {
+                "err": "boom"
+            }
+        ],
+        "calls": [
+            {
+                "op": "resources.get",
+                "params": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "result": {
+            "markdown": "# Email Mailbox\n\n- **Resource:** `R1`\n- **Config:** _(unresolved)_\n\n_Secrets are stored in the host vault and not echoed._\n"
+        },
+        "error": null
+    },
+    {
+        "name": "ctx odd types",
+        "verb": "getResourceContext",
+        "params": {
+            "resourceId": "R1"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": "R1",
+                    "name": 7,
+                    "configJson": "{\"protocol\":5,\"imapHost\":[\"a\",\"b\"],\"imapPort\":\"993\",\"smtpHost\":{\"h\":1},\"username\":true}"
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "resources.get",
+                "params": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "result": {
+            "markdown": "# Email Mailbox\n\n- **Resource:** `R1`\n- **Name:** 7\n- **Protocol:** 5\n- **Username:** true\n- **IMAP:** a,b:993\n- **SMTP:** [object Object]\n\n_Secrets are stored in the host vault and not echoed._\n"
+        },
+        "error": null
+    },
+    {
+        "name": "ctx extra params",
+        "verb": "getResourceContext",
+        "params": {
+            "resourceId": "R1",
+            "projectId": "P",
+            "folderPath": "/x"
+        },
+        "replies": [
+            {
+                "ok": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "calls": [
+            {
+                "op": "resources.get",
+                "params": {
+                    "id": "R1"
+                }
+            }
+        ],
+        "result": {
+            "markdown": "# Email Mailbox\n\n- **Resource:** `R1`\n- **Config:** _(unresolved)_\n\n_Secrets are stored in the host vault and not echoed._\n"
+        },
+        "error": null
+    }
+]

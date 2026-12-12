@@ -1,0 +1,186 @@
+// Email Applet page for one account (one-account-per-applet design 3.4).
+// Copied from Core UI `src/pages/MessagesPage.tsx` (2026-12-11) and edited:
+// no global /messages route, no RightPlace sign-in gate, no account list;
+// Settings and Agent are the host's Resource tabs; compose opens in the page.
+
+import { useEffect, useRef, useState } from "react";
+import { useAtom, useAtomValue } from "jotai";
+import { useResize, ResizeHandle } from "@rightplace/ui";
+import { Pencil, AlertTriangle, Loader2 } from "lucide-react";
+import { useEmailStore } from "./stores/emailStore";
+
+import {
+  selectedAccountIdAtom,
+  emailOverviewActiveAtom,
+  emailListWidthAtom,
+} from "./stores/emailAtoms";
+import EmailMessageList from "./EmailMessageList";
+import EmailMessageViewer from "./EmailMessageViewer";
+import EmailOverviewPanel from "./EmailOverviewPanel";
+import ShortcutHelpModal from "./components/ShortcutHelpModal";
+import { EmailShortcuts } from "./hooks/useEmailShortcuts";
+import { useEmailSyncActivity } from "./hooks/useEmailSyncActivity";
+import { EmailShortcutScope } from "./components/EmailShortcutScope";
+import { useGoogleOAuthConnect } from "../settings/useGoogleOAuthConnect";
+import ComposePane from "./ComposePane";
+import MailboxSidebar from "./MailboxSidebar";
+import { useOpenCompose } from "./hooks/useOpenCompose";
+import { useMailPatches } from "./hooks/useMailPatches";
+
+/** Width of the mailbox column on the left of the message list. */
+const MAILBOX_COLUMN_WIDTH = 220;
+
+export default function MessagesPage() {
+  const openCompose = useOpenCompose();
+  useMailPatches();
+  const loadAccounts = useEmailStore((s) => s.loadAccounts);
+  const selectedAccountId = useAtomValue(selectedAccountIdAtom);
+  const overviewActive = useAtomValue(emailOverviewActiveAtom);
+  const [showHelp, setShowHelp] = useState(false);
+
+  useEmailSyncActivity(true);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    loadAccounts().catch(() => {});
+  }, []);
+
+  const [emailListWidth, setEmailListWidth] = useAtom(emailListWidthAtom);
+  const { size: listWidth, handleProps: listHandleProps } = useResize({
+    defaultSize: emailListWidth,
+    min: 260,
+    max: 500,
+    edge: "right",
+    onResizeEnd: setEmailListWidth,
+  });
+
+  async function handleCompose() {
+    if (!selectedAccountId) return;
+    await openCompose({
+      accountId: selectedAccountId,
+      mode: "new",
+      replyToId: null,
+    });
+  }
+
+  const globalHandlers = {
+    compose: () => { handleCompose(); },
+    focusSearch: () => {
+      const el =
+        searchInputRef.current ||
+        document.querySelector<HTMLInputElement>(
+          ".comp-email-message-list__search-input",
+        );
+      el?.focus();
+    },
+    showHelp: () => setShowHelp(true),
+  };
+  return (
+    <EmailShortcutScope
+      autoFocusWhen={true}
+      className="page-messages relative flex flex-col h-full min-h-0 overflow-hidden bg-background"
+    >
+      <EmailShortcuts context="global" handlers={globalHandlers} enabled={true} />
+      <EmailAuthExpiryRibbon />
+      <div className="page-messages__body relative flex flex-1 min-w-0 min-h-0">
+      <div style={{ width: MAILBOX_COLUMN_WIDTH }} className="page-messages__mailboxes shrink-0 border-r-[0.5px] border-border overflow-y-auto">
+        <MailboxSidebar />
+      </div>
+      {overviewActive ? (
+        <EmailOverviewPanel />
+      ) : (
+        <>
+          {/* Left: Message list */}
+          <div
+            className="shrink-0 border-r-[0.5px] border-border"
+            style={{ width: listWidth }}
+          >
+            <EmailMessageList />
+          </div>
+          <ResizeHandle
+            edge="right"
+            {...listHandleProps}
+            className="absolute top-0 z-50 h-full w-[12px] cursor-col-resize outline-none"
+            style={{ left: MAILBOX_COLUMN_WIDTH + listWidth - 6 }}
+          />
+
+          {/* Right: Message viewer */}
+          <div className="flex-1 min-w-0">
+            <EmailMessageViewer />
+          </div>
+
+          {/* Compose button */}
+          <button
+            onClick={handleCompose}
+            className="page-messages__compose absolute bottom-5 right-5 z-40 flex items-center justify-center w-10 h-10 rounded-full bg-primary text-primary-foreground shadow-lg hover:opacity-90"
+            title="Compose"
+          >
+            <Pencil size={16} />
+          </button>
+        </>
+      )}
+
+      <ComposePane />
+
+      <ShortcutHelpModal open={showHelp} onClose={() => setShowHelp(false)} />
+      </div>
+    </EmailShortcutScope>
+  );
+}
+
+/**
+ * Page-level warning ribbon shown at the top of `page-messages` whenever one
+ * or more email accounts have an expired sign-in (`authStatus === "expired"`).
+ * Auth-expiry is only ever flagged for Google/OAuth accounts, so reconnecting
+ * always goes through `email_google_oauth_connect` (mirrors EditAccountModal's
+ * handleReauth). Renders nothing when no account is expired.
+ */
+function EmailAuthExpiryRibbon() {
+  const allAccounts = useEmailStore((s) => s.accounts);
+  const boundAccountId = useAtomValue(selectedAccountIdAtom);
+  const accounts = allAccounts.filter((a) => a.id === boundAccountId);
+  const loadAccounts = useEmailStore((s) => s.loadAccounts);
+  const { loading: reauthing, error, connect: googleConnect, cancel: cancelReauth } = useGoogleOAuthConnect();
+
+  const expired = accounts.filter((a) => a.authStatus === "expired");
+  if (expired.length === 0) return null;
+
+  const target = expired[0];
+  const label =
+    expired.length === 1
+      ? `${target.email} sign-in expired. Reconnect to resume syncing.`
+      : `${expired.length} accounts need to be reconnected, starting with ${target.email}.`;
+
+  async function handleReconnect() {
+    const result = await googleConnect({ accountId: target.id });
+    if (result === null) return; // cancelled / timed out / failed (error is set on failure)
+    await loadAccounts();
+  }
+
+  return (
+    <div className="page-messages__auth-ribbon shrink-0 flex items-center gap-2 px-4 py-2 bg-amber-500/10 border-b border-amber-500/25">
+      <AlertTriangle size={15} className="page-messages__auth-ribbon-icon shrink-0 text-amber-500" />
+      <span className="page-messages__auth-ribbon-label flex-1 min-w-0 opacity-90">
+        {error ? <span className="text-red-400">{error}</span> : label}
+      </span>
+      <button
+        type="button"
+        disabled={reauthing}
+        onClick={handleReconnect}
+        className="page-messages__auth-ribbon-btn shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-md bg-foreground text-background font-medium hover:opacity-90 disabled:opacity-40"
+      >
+        {reauthing && <Loader2 size={13} className="animate-spin" />}
+        {reauthing ? "Opening Google sign-in…" : "Reconnect"}
+      </button>
+      {reauthing && (
+        <button
+          type="button"
+          onClick={cancelReauth}
+          className="page-messages__auth-ribbon-cancel shrink-0 px-3 py-1 rounded-md text-foreground/70 hover:text-foreground hover:bg-foreground/10"
+        >
+          Cancel
+        </button>
+      )}
+    </div>
+  );
+}

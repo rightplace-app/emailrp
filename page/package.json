@@ -1,0 +1,18 @@
+{
+  "name": "page",
+  "private": true,
+  "dependencies": {
+    "@tanstack/react-virtual": "3.13.18",
+    "@tiptap/extension-image": "3.19.0",
+    "@tiptap/extension-link": "3.19.0",
+    "@tiptap/extension-placeholder": "3.19.0",
+    "@tiptap/extension-task-item": "3.19.0",
+    "@tiptap/extension-task-list": "3.19.0",
+    "@tiptap/extension-underline": "3.19.0",
+    "@tiptap/react": "3.19.0",
+    "@tiptap/starter-kit": "3.19.0",
+    "react-icons": "5.5.0",
+    "recharts": "3.7.0",
+    "zustand": "5.0.10"
+  }
+}

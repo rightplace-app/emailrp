@@ -1,0 +1,182 @@
+//! TS-vs-Rust parity. `parity.json` was recorded by running the TypeScript
+//! handlers (`../src/index.node.ts` `registerMethods`) over the real
+//! `host-ctx.ts` with a fake transport that records every host call
+//! (`host.tauriInvoke` recorded as `core.invoke`) and replays scripted
+//! replies. Each case is replayed here: the host requests must match in
+//! order, and so must the result or the error message.
+
+use super::*;
+use rp_applet_guest::testing::set_op_handler;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+fn ctx() -> Ctx {
+    Ctx { applet_id: APPLET_ID.to_owned(), resource_id: None }
+}
+
+#[test]
+fn replays_every_recorded_typescript_case() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!("../parity.json")).unwrap();
+    assert!(cases.len() >= 90);
+    for case in cases {
+        let name = case["name"].as_str().unwrap().to_owned();
+        let verb = case["verb"].as_str().unwrap();
+        let replies: Vec<Value> = case["replies"].as_array().unwrap().clone();
+        let seen: Rc<RefCell<Vec<Value>>> = Rc::default();
+        let queue = Rc::new(RefCell::new(replies.into_iter()));
+        let (seen_in, queue_in) = (seen.clone(), queue.clone());
+        set_op_handler(move |op, params| {
+            seen_in.borrow_mut().push(json!({ "op": op, "params": params }));
+            match queue_in.borrow_mut().next() {
+                Some(reply) if reply.get("err").is_some() => Err(("failed".into(), reply["err"].as_str().unwrap().into())),
+                Some(reply) => Ok(reply["ok"].clone()),
+                None => Ok(Value::Null),
+            }
+        });
+        let outcome = handler(verb).unwrap_or_else(|| panic!("{name}: no handler"))(&ctx(), case["params"].clone());
+        assert_eq!(Value::Array(seen.borrow().clone()), case["calls"], "{name}: host requests");
+        match (&case["error"], outcome) {
+            (Value::Null, Ok(result)) => {
+                assert_eq!(result, case["result"], "{name}: result");
+                // Key order too (cursor payloads and results are serialized).
+                assert_eq!(serde_json::to_string(&result).unwrap(), serde_json::to_string(&case["result"]).unwrap(), "{name}: result order");
+            }
+            (Value::String(message), Err(err)) => assert_eq!(&err.message, message, "{name}: error"),
+            (expected, got) => panic!("{name}: expected {expected:?}, got {got:?}"),
+        }
+    }
+}
+
+#[test]
+fn every_declared_method_is_exported() {
+    let manifest: Value = serde_json::from_str(include_str!("../../applet.json")).unwrap();
+    let mut declared: Vec<String> = manifest["methods"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["name"].as_str().unwrap().trim_start_matches("@rightplace/email.").to_owned())
+        .collect();
+    let mut exported: Vec<String> = RP_METHOD_VERBS.iter().map(|v| (*v).to_owned()).chain(["move".to_owned()]).collect();
+    declared.sort();
+    exported.sort();
+    assert_eq!(declared, exported);
+}
+
+#[test]
+fn no_method_uses_the_command_bridge() {
+    let manifest: Value = serde_json::from_str(include_str!("../../applet.json")).unwrap();
+    assert_eq!(manifest["portable"]["commands"], json!([]), "Email is a developer-key Applet: no portable.commands");
+    let cases: Vec<Value> = serde_json::from_str(include_str!("../parity.json")).unwrap();
+    for case in &cases {
+        for call in case["calls"].as_array().unwrap() {
+            assert_ne!(call["op"], "core.invoke", "{}", case["name"]);
+        }
+    }
+}
+
+#[test]
+fn health_matches_the_documented_shape() {
+    let out = health(&ctx(), json!({})).unwrap();
+    assert_eq!(out["ok"], true);
+    assert_eq!(out["appletId"], APPLET_ID);
+    assert_eq!(out["pid"], 0);
+    assert_eq!(out["nodeVersion"], "unknown");
+    assert!(out["serverTs"].is_i64());
+    assert_eq!(health(&Ctx::default(), json!({})).unwrap()["appletId"], APPLET_ID);
+}
+
+#[test]
+fn a_cursor_from_list_reads_back() {
+    set_op_handler(|_, _| Ok(json!({ "rows": [
+        { "thread_id": 9, "mailbox_id": 3, "latest_date": "2026-05-01" },
+        { "thread_id": 8, "mailbox_id": 3, "latest_date": "2026-04-01" }
+    ] })));
+    let page = list(&ctx(), json!({ "mailboxId": 3, "limit": 1 })).unwrap();
+    let cursor = page["nextCursor"].as_str().unwrap().to_owned();
+    assert_eq!(decode_thread_cursor(&cursor).unwrap(), json!({ "version": 1, "mailboxId": 3, "category": null, "latestDate": "2026-05-01", "threadId": 9 }));
+    let seen: Rc<RefCell<Vec<Value>>> = Rc::default();
+    let seen_in = seen.clone();
+    set_op_handler(move |_, params| {
+        seen_in.borrow_mut().push(params["params"].clone());
+        Ok(json!({ "rows": [] }))
+    });
+    list(&ctx(), json!({ "mailboxId": 3, "limit": 1, "cursor": cursor })).unwrap();
+    assert_eq!(seen.borrow()[0], json!([3, "2026-05-01", "2026-05-01", 9, 2]));
+}
+
+// ── One account per Email Applet (scope.rs) ────────────────────────────────
+
+/// Run `verb` for an Email Resource, answering host ops from `reply`; returns
+/// the outcome and every op seen.
+fn run_bound(verb: &str, params: Value, reply: impl Fn(&str, &Value) -> Result<Value, (String, String)> + 'static) -> (Result<Value, MethodError>, Vec<Value>) {
+    let seen: Rc<RefCell<Vec<Value>>> = Rc::default();
+    let seen_in = seen.clone();
+    set_op_handler(move |op, params| {
+        seen_in.borrow_mut().push(json!({ "op": op, "params": params }));
+        reply(op, params)
+    });
+    let ctx = Ctx { applet_id: APPLET_ID.to_owned(), resource_id: Some("res-1".into()) };
+    let out = handler(verb).unwrap()(&ctx, params);
+    let calls = seen.borrow().clone();
+    (out, calls)
+}
+
+fn sql_of(call: &Value) -> String {
+    call["params"]["sql"].as_str().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn a_bound_call_uses_the_resource_account_not_the_callers() {
+    let (out, calls) = run_bound("listMailboxes", json!({ "accountId": 99 }), |op, params| match op {
+        "resource.getConfig" => Ok(json!({ "emailAddress": "me@example.com" })),
+        "mail.dbQuery" if params["sql"].as_str().unwrap_or("").contains("FROM account WHERE lower(email)") => {
+            Ok(json!({ "rows": [{ "id": 7 }] }))
+        }
+        _ => Ok(json!({ "rows": [] })),
+    });
+    assert_eq!(out.unwrap(), json!([]));
+    let last = calls.last().unwrap();
+    assert_eq!(sql_of(last), SQL_LIST_MAILBOXES);
+    assert_eq!(last["params"]["params"], json!([7]));
+}
+
+#[test]
+fn a_bound_call_without_a_local_account_is_not_connected() {
+    let (out, _) = run_bound("listMailboxes", json!({}), |op, _| match op {
+        "resource.getConfig" => Ok(json!({ "emailAddress": "me@example.com" })),
+        _ => Ok(json!({ "rows": [] })),
+    });
+    assert_eq!(out.unwrap_err().code.as_deref(), Some(scope::NOT_CONNECTED));
+
+    let (out, _) = run_bound("listMailboxes", json!({}), |op, _| match op {
+        "resource.getConfig" => Ok(json!({})),
+        _ => Ok(json!({ "rows": [] })),
+    });
+    assert_eq!(out.unwrap_err().code.as_deref(), Some(scope::NOT_CONNECTED));
+}
+
+#[test]
+fn a_bound_call_refuses_ids_of_another_account() {
+    let (out, calls) = run_bound("list", json!({ "mailboxId": 3 }), |op, params| match op {
+        "resource.getConfig" => Ok(json!({ "emailAddress": "me@example.com" })),
+        "mail.dbQuery" if params["sql"].as_str().unwrap_or("").contains("FROM account WHERE lower(email)") => {
+            Ok(json!({ "rows": [{ "id": 7 }] }))
+        }
+        "mail.dbQuery" if params["sql"].as_str().unwrap_or("").contains("COUNT(*) AS n FROM mailbox") => {
+            Ok(json!({ "rows": [{ "n": 0 }] }))
+        }
+        _ => Ok(json!({ "rows": [] })),
+    });
+    assert_eq!(out.unwrap_err().code.as_deref(), Some(scope::NOT_IN_ACCOUNT));
+    let check = calls.last().unwrap();
+    assert_eq!(check["params"]["params"], json!([7, 3]));
+}
+
+#[test]
+fn an_unbound_call_must_name_its_account() {
+    set_op_handler(|_, _| Ok(json!({ "rows": [] })));
+    let err = handler("listMailboxes").unwrap()(&ctx(), json!({})).unwrap_err();
+    assert_eq!(err.code.as_deref(), Some(scope::ACCOUNT_REQUIRED));
+    // getOverview keeps "every account" without a Resource.
+    assert!(handler("getOverview").unwrap()(&ctx(), json!({})).is_ok());
+}

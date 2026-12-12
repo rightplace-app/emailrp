@@ -1,0 +1,3527 @@
+{
+  "schemaVersion": 2,
+  "runtime": "portable",
+  "portable": {
+    "profile": "portable-wasm-v1",
+    "methodsEntry": "dist/methods.wasm",
+    "commands": []
+  },
+  "id": "@rightplace/email",
+  "version": "0.2.3",
+  "package": {
+    "sdkVersion": "^0.1.0",
+    "minHostVersion": "1.0.0-rc.20",
+    "publisher": {
+      "name": "RightPlace"
+    },
+    "requiresPlatformApi": {
+      "methods": 1
+    }
+  },
+  "name": "Email",
+  "author": "RightPlace Team",
+  "icon": "Mail",
+  "color": "#64748b",
+  "category": "Core",
+  "description": "One email account per Email Applet: threaded inbox, compose, reply, search. Gmail signs in with the user's own Google client; any IMAP/SMTP account connects with a password.",
+  "agent_instruction": "Compose, send, list, and inspect email for an Email Applet. Each Email Applet (an `email` Resource) holds exactly one email account; call methods for that Resource and they work on its account only (accountId parameters are filled from it). List mailboxes, fetch a message body, send a message, and trigger a sync. Credentials (password / OAuth tokens) stay in the host vault and never reach the agent surface.",
+  "maturity": "alpha",
+  "systemApplet": false,
+  "resourceTypes": [
+    "email"
+  ],
+  "addForm": {
+    "fields": [
+      {
+        "id": "name-env",
+        "type": "rp-name-env",
+        "key": "_meta",
+        "label": ""
+      }
+    ]
+  },
+  "scopes": [
+    "email:read",
+    "email:write",
+    "email:sync",
+    "credentials:store",
+    "events:emit",
+    "resources:read",
+    "system:sidecar",
+    "lifecycle:resources",
+    "resource:config:write",
+    "applet:state",
+    "media:read"
+  ],
+  "providers": [
+    {
+      "id": "knowledge",
+      "role": "knowledge",
+      "schemaVersion": 1,
+      "resourceTypes": [
+        "email"
+      ],
+      "method": "@rightplace/email.extractKnowledge",
+      "operations": [
+        "extractKnowledge"
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "id": "accounts",
+      "label": "Accounts"
+    },
+    {
+      "id": "messages",
+      "label": "Messages"
+    },
+    {
+      "id": "threads",
+      "label": "Threads"
+    },
+    {
+      "id": "drafts",
+      "label": "Drafts"
+    },
+    {
+      "id": "mailboxes",
+      "label": "Mailboxes"
+    },
+    {
+      "id": "tags",
+      "label": "Tags"
+    },
+    {
+      "id": "views",
+      "label": "Views"
+    },
+    {
+      "id": "system",
+      "label": "System"
+    },
+    {
+      "id": "events",
+      "label": "Events"
+    }
+  ],
+  "methods": [
+    {
+      "name": "@rightplace/email.extractKnowledge",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Return one page from the current Email resource's original message projection.",
+      "handler": "backend",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "providerRole": {
+            "type": "string",
+            "const": "knowledge"
+          },
+          "operation": {
+            "type": "string",
+            "const": "extractKnowledge"
+          },
+          "params": {
+            "type": "object",
+            "properties": {
+              "unitKey": {
+                "type": "string"
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "unitKey",
+              "offset"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "resourceId",
+          "providerRole",
+          "operation",
+          "params"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceItemId": {
+                  "type": "string"
+                },
+                "sourceUri": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sourceItemId",
+                "sourceUri",
+                "title",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextOffset": {
+            "type": "integer"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "nextOffset",
+          "done",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "safety:write",
+        "kind:action"
+      ]
+    },
+    {
+      "name": "@rightplace/email.health",
+      "category": "system",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Liveness probe for email sidecar registration. Returns ok + applet id + sidecar pid + node version + timestamp. No params required.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "appletId": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer"
+          },
+          "nodeVersion": {
+            "type": "string"
+          },
+          "serverTs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "appletId",
+          "pid",
+          "nodeVersion",
+          "serverTs"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only",
+        "metadata",
+        "health"
+      ]
+    },
+    {
+      "name": "@rightplace/email.getResourceContext",
+      "category": "system",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Custom `rprp context resource` body for an email mailbox — surfaces protocol + host + username + unread/total counts. Secrets are never echoed.",
+      "handler": "backend",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "folderPath": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resourceId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only",
+        "metadata",
+        "context"
+      ]
+    },
+    {
+      "name": "@rightplace/email.list",
+      "category": "threads",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List threads in a mailbox, optionally filtered to a smart category (person | notification | newsletter). Returns thread summaries ordered by most recent message.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "mailboxId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "person",
+              "notification",
+              "newsletter"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "required": [
+          "mailboxId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "threads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "mailboxId": {
+                  "type": "integer"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "msgCount": {
+                  "type": "integer"
+                },
+                "latestDate": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hasUnread": {
+                  "type": "boolean"
+                },
+                "isFlagged": {
+                  "type": "boolean"
+                },
+                "fromName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fromAddress": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "snippetStale": {
+                  "type": "boolean"
+                },
+                "hasAttachments": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "mailboxId",
+                "subject",
+                "msgCount",
+                "latestDate",
+                "snippet",
+                "hasUnread",
+                "isFlagged",
+                "fromName",
+                "fromAddress",
+                "snippetStale",
+                "hasAttachments"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "threads",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.get",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Fetch a single message by id (headers + metadata).",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "messageId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "accountId": {
+                "type": "integer"
+              },
+              "threadId": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "messageId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "inReplyTo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "references": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "subject": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fromAddress": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fromName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "toAddresses": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ccAddresses": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bccAddresses": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "replyTo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "date": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "snippet": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hasAttachments": {
+                "type": "boolean"
+              },
+              "bodyFetched": {
+                "type": "boolean"
+              },
+              "isSeen": {
+                "type": "boolean"
+              },
+              "headerHash": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rawSize": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gmailMessageId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "gmailThreadId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              },
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "categorySource": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "accountId",
+              "threadId",
+              "messageId",
+              "inReplyTo",
+              "references",
+              "subject",
+              "fromAddress",
+              "fromName",
+              "toAddresses",
+              "ccAddresses",
+              "bccAddresses",
+              "replyTo",
+              "date",
+              "snippet",
+              "hasAttachments",
+              "bodyFetched",
+              "isSeen",
+              "headerHash",
+              "rawSize",
+              "gmailMessageId",
+              "gmailThreadId",
+              "createdAt",
+              "updatedAt",
+              "category",
+              "categorySource"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.send",
+      "category": "drafts",
+      "permission": "email:write",
+      "defaultEnabled": false,
+      "description": "Send an email via the account's configured SMTP profile (or OAuth2), then append a copy to the IMAP Sent folder. Destructive and outward-facing — confirm with the user first. `accountId` is a configured email account (mail.db), NOT a project resource. Returns null on success.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "accountId": {
+                "type": "integer",
+                "description": "Ignored for an Email Applet: its own account is used."
+              },
+              "identityId": {
+                "type": "integer"
+              },
+              "to": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "cc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "bcc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "subject": {
+                "type": "string"
+              },
+              "bodyText": {
+                "type": "string"
+              },
+              "bodyHtml": {
+                "type": "string"
+              },
+              "inReplyTo": {
+                "type": "integer"
+              },
+              "attachmentIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "draftId": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "to",
+              "subject"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.openCompose",
+      "category": "drafts",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Open the native compose window — reply / replyAll / forward relative to an existing message, or a blank `new` compose. This is the SAME composer the Mail reader's Reply/Forward buttons open. `accountId` is a configured email account (mail.db); `replyToId` is a message id (required for reply/replyAll/forward). Returns the new window label.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "description": "Ignored for an Email Applet: its own account is used."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "reply",
+              "replyAll",
+              "forward",
+              "new"
+            ]
+          },
+          "replyToId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.sync",
+      "category": "mailboxes",
+      "permission": "email:sync",
+      "defaultEnabled": true,
+      "description": "Start incremental IMAP sync for an account across its syncable mailboxes.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "description": "Ignored for an Email Applet: its own account is used."
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.getOverview",
+      "category": "mailboxes",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Inbox Overview snapshot: totals, inbox unread, needs-reply backlog (+ oldest), inbound/outbound split, attachment rate, contacts (total + 30-day active), per-folder counts, top senders and top domains. Pass accountId to scope to one account; omit for all accounts.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ignored for an Email Applet: its own account is used."
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only",
+        "metadata"
+      ]
+    },
+    {
+      "name": "@rightplace/email.getTimeseries",
+      "category": "mailboxes",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Inbox Overview timescale: per-day inbound/outbound/answered/new-contacts/with-attachment series plus an inbound hour-by-weekday heatmap, over the last `days` days (default 90, max 400). Past days are served from a cache; today is live. Pass accountId to scope to one account; omit for all accounts.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ignored for an Email Applet: its own account is used."
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only",
+        "metadata"
+      ]
+    },
+    {
+      "name": "@rightplace/email.listAccounts",
+      "category": "mailboxes",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List configured email accounts (id, email, displayName, provider, authMethod, isActive). The numeric `id` is the accountId used to send from / scope other email calls — it is a mail.db account, NOT a project resource.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "email": {
+              "type": "string"
+            },
+            "displayName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "provider": {
+              "type": "string"
+            },
+            "authMethod": {
+              "type": "string"
+            },
+            "isActive": {
+              "type": "boolean"
+            },
+            "authStatus": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "email",
+            "displayName",
+            "provider",
+            "authMethod",
+            "isActive",
+            "authStatus",
+            "createdAt",
+            "updatedAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.listMailboxes",
+      "category": "mailboxes",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List the mailboxes/folders of an account (id, role, name, unseenCount, totalMessages). The numeric `id` is the mailboxId used by list / listMessages / syncMailbox; `role:\"inbox\"` is the primary inbox.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Ignored for an Email Applet: its own account is used."
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "accountId": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "delimiter": {
+              "type": "string"
+            },
+            "role": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "totalMessages": {
+              "type": "integer"
+            },
+            "unseenCount": {
+              "type": "integer"
+            },
+            "uidvalidity": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lastUid": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "modseq": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "isSubscribed": {
+              "type": "boolean"
+            },
+            "serverMailboxId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "accountId",
+            "name",
+            "path",
+            "delimiter",
+            "role",
+            "totalMessages",
+            "unseenCount",
+            "uidvalidity",
+            "lastUid",
+            "modseq",
+            "isSubscribed",
+            "serverMailboxId",
+            "createdAt",
+            "updatedAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.listMessages",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List individual messages (flat rows: subject, from, date, isSeen, hasAttachments) in a mailbox, newest first. Pass `threadId` to fetch one thread's messages chronologically. Reads the local cache — call syncMailbox first for freshness.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "mailboxId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "threadId": {
+            "$ref": "#/properties/mailboxId"
+          }
+        },
+        "required": [
+          "mailboxId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "accountId": {
+              "type": "integer"
+            },
+            "threadId": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "messageId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "inReplyTo": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "references": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "subject": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fromAddress": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fromName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "toAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ccAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "bccAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "replyTo": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "snippet": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "hasAttachments": {
+              "type": "boolean"
+            },
+            "bodyFetched": {
+              "type": "boolean"
+            },
+            "isSeen": {
+              "type": "boolean"
+            },
+            "headerHash": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rawSize": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gmailMessageId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "gmailThreadId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            },
+            "category": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "categorySource": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "accountId",
+            "threadId",
+            "messageId",
+            "inReplyTo",
+            "references",
+            "subject",
+            "fromAddress",
+            "fromName",
+            "toAddresses",
+            "ccAddresses",
+            "bccAddresses",
+            "replyTo",
+            "date",
+            "snippet",
+            "hasAttachments",
+            "bodyFetched",
+            "isSeen",
+            "headerHash",
+            "rawSize",
+            "gmailMessageId",
+            "gmailThreadId",
+            "createdAt",
+            "updatedAt",
+            "category",
+            "categorySource"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.getBody",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Fetch a message's body (bodyText + bodyHtml + rawHeaders) by message id. Complements `get`, which returns headers/metadata only.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "messageId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "messageId": {
+                "type": "integer"
+              },
+              "bodyText": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bodyHtml": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rawHeaders": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "messageId",
+              "bodyText",
+              "bodyHtml",
+              "rawHeaders"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ],
+      "maxResultBytes": 16777216
+    },
+    {
+      "name": "@rightplace/email.syncMailbox",
+      "category": "mailboxes",
+      "permission": "email:sync",
+      "defaultEnabled": true,
+      "description": "Enqueue an immediate sync of ONE mailbox (e.g. the inbox) to pull the latest mail now, rather than waiting for the background scheduler. `jobType` defaults to incremental; other values: initial_recent, backfill, flags, body_fetch. Poll progress with syncStatus.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "description": "Ignored for an Email Applet: its own account is used."
+          },
+          "mailboxId": {
+            "type": "integer"
+          },
+          "jobType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mailboxId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.syncStatus",
+      "category": "mailboxes",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Content-safe sync health for an account: queue counts, timestamps, retry state, and per-mailbox freshness. Provider error text and message content are never returned. Use this to identify a stale mailbox or decide whether to repair failed work.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Ignored for an Email Applet: its own account is used."
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer"
+          },
+          "pending": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "running": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "completed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "runningMailbox": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastSyncedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastErrorAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "backoffUntil": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "health": {
+            "type": "object",
+            "properties": {
+              "lastAttemptAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastProgressAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastSuccessAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastError": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastErrorAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nextRetryAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "failedMailboxes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "lastAttemptAt",
+              "lastProgressAt",
+              "lastSuccessAt",
+              "lastError",
+              "lastErrorAt",
+              "nextRetryAt",
+              "failedMailboxes"
+            ],
+            "additionalProperties": false
+          },
+          "mailboxes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "unseenCount": {
+                  "type": "integer"
+                },
+                "totalMessages": {
+                  "type": "integer"
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "lastAttemptAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastProgressAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastSyncedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastError": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastErrorAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "nextRetryAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "consecutiveFailures": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "id",
+                "role",
+                "name",
+                "unseenCount",
+                "totalMessages",
+                "updatedAt",
+                "lastAttemptAt",
+                "lastProgressAt",
+                "lastSyncedAt",
+                "lastError",
+                "lastErrorAt",
+                "nextRetryAt",
+                "consecutiveFailures"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "pending",
+          "running",
+          "completed",
+          "failed",
+          "total",
+          "runningMailbox",
+          "lastSyncedAt",
+          "lastError",
+          "lastErrorAt",
+          "backoffUntil",
+          "health",
+          "mailboxes"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only",
+        "metadata"
+      ]
+    },
+    {
+      "name": "@rightplace/email.repairSync",
+      "category": "mailboxes",
+      "permission": "email:sync",
+      "defaultEnabled": true,
+      "description": "Requeue terminally failed sync jobs for an account from their durable checkpoints. Does not delete cached mail, bodies, settings, or job history.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "description": "Ignored for an Email Applet: its own account is used."
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "requeued": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "requeued"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.setFlags",
+      "category": "messages",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Set flags on one or more messages in a mailbox: mark read/unread (isSeen), star/unstar (isFlagged), answered (isAnswered). Applies locally and to the IMAP server. Omit a flag to leave it unchanged.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "messageIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 1
+              },
+              "mailboxId": {
+                "type": "integer"
+              },
+              "isSeen": {
+                "type": "boolean"
+              },
+              "isFlagged": {
+                "type": "boolean"
+              },
+              "isAnswered": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "messageIds",
+              "mailboxId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.move",
+      "category": "messages",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Move one or more messages from one mailbox to another (e.g. inbox → archive/trash). Use listMailboxes to resolve fromMailboxId / toMailboxId. Applies locally and on the IMAP server.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "messageIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 1
+              },
+              "fromMailboxId": {
+                "type": "integer"
+              },
+              "toMailboxId": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "messageIds",
+              "fromMailboxId",
+              "toMailboxId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.setCategory",
+      "category": "messages",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Manually set a sticky smart category (person | notification | newsletter) on one or more messages. A manual choice is never overwritten by automatic classification. Composed over email_db_exec (column-scoped message.category write) — no Rust command.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "messageIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 1
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "notification",
+                  "newsletter"
+                ]
+              }
+            },
+            "required": [
+              "messageIds",
+              "category"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.setOfflineCachePin",
+      "category": "messages",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Keep a message's already downloaded body and attachments available offline, or release that pin so normal bounded cache eviction may reclaim them. This never downloads message content.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pinned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "messageId",
+          "pinned"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.createTag",
+      "category": "tags",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Create a user tag for an account (idempotent — returns the existing tag if the name already exists). Returns the Tag.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "accountId": {
+                "type": "integer",
+                "description": "Ignored for an Email Applet: its own account is used."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "color": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.tagMessages",
+      "category": "tags",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Add a tag to one or more messages (idempotent).",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "messageIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 1
+              },
+              "tagId": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "messageIds",
+              "tagId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.untagMessages",
+      "category": "tags",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Remove a tag from one or more messages.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "messageIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 1
+              },
+              "tagId": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "messageIds",
+              "tagId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.tagsForMessages",
+      "category": "tags",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List the tags applied to each of the given messages. Returns rows of { messageId, id, accountId, name, color, createdAt }.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "messageIds": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "messageIds"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.listTags",
+      "category": "tags",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List the tags defined for an email account, ordered by name.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Ignored for an Email Applet: its own account is used."
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "accountId": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "color": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "createdAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "accountId",
+            "name",
+            "color",
+            "createdAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.search",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Full-text search messages in an account (subject + body + participants) via the local FTS index. Pass `mailboxId` to scope to one folder; omit for the whole account. Returns matching message rows, newest first.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Ignored for an Email Applet: its own account is used."
+          },
+          "query": {
+            "type": "string"
+          },
+          "mailboxId": {
+            "$ref": "#/properties/accountId"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "accountId": {
+              "type": "integer"
+            },
+            "threadId": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "messageId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "inReplyTo": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "references": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "subject": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fromAddress": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fromName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "toAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ccAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "bccAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "replyTo": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "snippet": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "hasAttachments": {
+              "type": "boolean"
+            },
+            "bodyFetched": {
+              "type": "boolean"
+            },
+            "isSeen": {
+              "type": "boolean"
+            },
+            "headerHash": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rawSize": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gmailMessageId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "gmailThreadId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            },
+            "category": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "categorySource": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "accountId",
+            "threadId",
+            "messageId",
+            "inReplyTo",
+            "references",
+            "subject",
+            "fromAddress",
+            "fromName",
+            "toAddresses",
+            "ccAddresses",
+            "bccAddresses",
+            "replyTo",
+            "date",
+            "snippet",
+            "hasAttachments",
+            "bodyFetched",
+            "isSeen",
+            "headerHash",
+            "rawSize",
+            "gmailMessageId",
+            "gmailThreadId",
+            "createdAt",
+            "updatedAt",
+            "category",
+            "categorySource"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.searchServer",
+      "category": "messages",
+      "permission": "email:sync",
+      "defaultEnabled": true,
+      "description": "Server-side search via IMAP SEARCH (subject + body, whole message). Fetches matches from the mail server and persists them into the local DB, then returns them newest-first. Gmail accounts search All Mail with Google's search syntax; other providers search the given mailbox. Pair with `search` (local FTS) for instant results.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "description": "Ignored for an Email Applet: its own account is used."
+          },
+          "mailboxId": {
+            "type": "integer"
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mailboxId",
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.getAttachments",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List a message's attachments (id, filename, mimeType, size). Metadata only — does not return file bytes.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "messageId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "messageId": {
+              "type": "integer"
+            },
+            "filename": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mimeType": {
+              "type": "string"
+            },
+            "size": {
+              "type": "integer"
+            },
+            "contentId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "isInline": {
+              "type": "boolean"
+            },
+            "blobSha256": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "createdAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "messageId",
+            "filename",
+            "mimeType",
+            "size",
+            "contentId",
+            "isInline",
+            "blobSha256",
+            "createdAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.listAttachmentParts",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List attachment MIME metadata for a message without downloading bytes. Each item states whether it is already cached locally and exposes its stable IMAP partSpec for an explicit fetchAttachment request.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "messageId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "partSpec": {
+              "type": "string"
+            },
+            "filename": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mimeType": {
+              "type": "string"
+            },
+            "contentId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "size": {
+              "type": "integer"
+            },
+            "isInline": {
+              "type": "boolean"
+            },
+            "downloaded": {
+              "type": "boolean"
+            },
+            "attachmentId": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "offlinePinned": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "partSpec",
+            "filename",
+            "mimeType",
+            "contentId",
+            "size",
+            "isInline",
+            "downloaded",
+            "attachmentId",
+            "offlinePinned"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.saveDraft",
+      "category": "drafts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Create or update a draft (persisted in the account's Drafts). Pass `draftId` to update an existing draft. Does NOT send — hand the resulting draft to `send` (with its draftId) to deliver. accountId is required; all body/recipient fields optional.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "accountId": {
+                "type": "integer",
+                "description": "Ignored for an Email Applet: its own account is used."
+              },
+              "identityId": {
+                "type": "integer"
+              },
+              "to": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "cc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "bcc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "subject": {
+                "type": "string"
+              },
+              "bodyText": {
+                "type": "string"
+              },
+              "bodyHtml": {
+                "type": "string"
+              },
+              "inReplyToMessageId": {
+                "type": "integer"
+              },
+              "isReply": {
+                "type": "boolean",
+                "default": false
+              },
+              "isForward": {
+                "type": "boolean",
+                "default": false
+              },
+              "draftId": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.listContacts",
+      "category": "mailboxes",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List an account's contacts (addressbook built from correspondence), most-frequent first. Pass `query` to filter by name/address; `limit` defaults to 50 and `offset` defaults to 0.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Ignored for an Email Applet: its own account is used."
+          },
+          "query": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "accountId": {
+              "type": "integer"
+            },
+            "email": {
+              "type": "string"
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "frequency": {
+              "type": "integer"
+            },
+            "lastSeen": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "origin": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "isBlocked": {
+              "type": "boolean"
+            },
+            "createdAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "accountId",
+            "email",
+            "name",
+            "frequency",
+            "lastSeen",
+            "origin",
+            "isBlocked",
+            "createdAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.fetchBody",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Fetch a message's body from the IMAP server on demand and cache it, then return it (bodyText + bodyHtml). Use this when `getBody` comes back empty (body not cached yet). `mailboxId`/`uid` are optional — pass 0 (default) to let the host resolve them from the message id.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "integer"
+          },
+          "mailboxId": {
+            "type": "integer"
+          },
+          "uid": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "messageId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ],
+      "maxResultBytes": 16777216
+    },
+    {
+      "name": "@rightplace/email.fetchAttachment",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Download exactly one selected attachment MIME part from IMAP and cache it locally. This never fetches sibling parts or the full RFC822 message. Pass the partSpec returned by listAttachmentParts; mailboxId and uid may be omitted to resolve from the message.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "partSpec": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*(\\.[1-9][0-9]*)*$"
+          },
+          "mailboxId": {
+            "type": "integer"
+          },
+          "uid": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "messageId",
+          "partSpec"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "messageId": {
+            "type": "integer"
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "contentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isInline": {
+            "type": "boolean"
+          },
+          "blobSha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "messageId",
+          "filename",
+          "mimeType",
+          "size",
+          "contentId",
+          "isInline",
+          "blobSha256",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:action",
+        "safety:read-only"
+      ],
+      "maxResultBytes": 16777216
+    },
+    {
+      "name": "@rightplace/email.getThread",
+      "category": "threads",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Fetch a whole conversation by threadId — the thread plus its messages in order. Use listMessages with a threadId for just the message rows, or this for the full thread object.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "threadId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ],
+      "maxResultBytes": 16777216
+    },
+    {
+      "name": "@rightplace/email.listDrafts",
+      "category": "drafts",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List an account's saved drafts (id, to/subject/body, updatedAt). Pair with saveDraft (create/update) and deleteDraft (remove); pass a draft's id to `send` to deliver it.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Ignored for an Email Applet: its own account is used."
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "accountId": {
+              "type": "integer"
+            },
+            "identityId": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inReplyToMessageId": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "subject": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "toAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ccAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "bccAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "bodyText": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "bodyHtml": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "isReply": {
+              "type": "boolean"
+            },
+            "isForward": {
+              "type": "boolean"
+            },
+            "imapUid": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "imapMailboxId": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "accountId",
+            "identityId",
+            "inReplyToMessageId",
+            "subject",
+            "toAddresses",
+            "ccAddresses",
+            "bccAddresses",
+            "bodyText",
+            "bodyHtml",
+            "isReply",
+            "isForward",
+            "imapUid",
+            "imapMailboxId",
+            "createdAt",
+            "updatedAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.listViews",
+      "category": "views",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List locally saved email views, ordered by name.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "filterJson": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sortJson": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "filterJson",
+            "sortJson",
+            "createdAt",
+            "updatedAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.deleteDraft",
+      "category": "drafts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Delete a saved draft by id (also removes it from the IMAP Drafts folder). Returns null.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "draftId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draftId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.deleteMessages",
+      "category": "messages",
+      "permission": "email:write",
+      "defaultEnabled": false,
+      "description": "Delete one or more messages from a mailbox (moves to Trash / expunges per the provider). DESTRUCTIVE — confirm with the user first. Prefer `move` to archive when deletion isn't intended. Returns null.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "messageIds": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1
+          },
+          "mailboxId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "messageIds",
+          "mailboxId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.addAccount",
+      "category": "accounts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Connect an email account with a password or app password (IMAP/SMTP). The password goes into Core's credential store and never comes back. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.updateAccount",
+      "category": "accounts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Change an account's settings or password. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.removeAccount",
+      "category": "accounts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Remove an account, its mail data and its credentials from this device. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.connectGoogle",
+      "category": "accounts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Sign in to Gmail with the user's own Google OAuth client (ownClient) or reconnect an account with its stored client. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.testConnection",
+      "category": "accounts",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Test the IMAP connection of an account. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.testConnectionRaw",
+      "category": "accounts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Test an IMAP host and password before the account is added. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.connProfiles",
+      "category": "accounts",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "The IMAP and SMTP connection settings of an account (no secrets). Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.startServices",
+      "category": "system",
+      "permission": "email:sync",
+      "defaultEnabled": true,
+      "description": "Start the mail sync and IDLE services. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.stopSync",
+      "category": "system",
+      "permission": "email:sync",
+      "defaultEnabled": true,
+      "description": "Stop the sync jobs of an account. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.syncMailboxList",
+      "category": "mailboxes",
+      "permission": "email:sync",
+      "defaultEnabled": true,
+      "description": "Refresh an account's mailbox list from the server. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.setViewActive",
+      "category": "system",
+      "permission": "email:sync",
+      "defaultEnabled": true,
+      "description": "Tell Core whether mail is on screen (faster sync while it is). Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.setSyncPaused",
+      "category": "system",
+      "permission": "email:sync",
+      "defaultEnabled": true,
+      "description": "Pause or resume background sync. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.archiveMessages",
+      "category": "messages",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Archive messages of a mailbox. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.searchAdvanced",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Search messages with a structured filter. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.saveAttachment",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Save an attachment where the user chooses (Core shows a save dialog). Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.stageAttachmentsForDrag",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Copy attachments to temporary files for dragging them out. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.addDraftAttachment",
+      "category": "drafts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Attach files the user picks (Core shows a file picker) to a draft. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.removeDraftAttachment",
+      "category": "drafts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Remove an attachment from a draft. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.listSignatures",
+      "category": "system",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "All signatures. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.accountSignatures",
+      "category": "system",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Which signature each account uses. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.createSignature",
+      "category": "system",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Create a signature. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.updateSignature",
+      "category": "system",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Change a signature. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.deleteSignature",
+      "category": "system",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Delete a signature. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.assignSignature",
+      "category": "system",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Choose the signature of an account. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.saveView",
+      "category": "views",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Save a message view (filter and sort). Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    },
+    {
+      "name": "@rightplace/email.deleteView",
+      "category": "views",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Delete a message view. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "global",
+      "paramsSchema": {
+        "type": "object"
+      },
+      "returnsSchema": {}
+    }
+  ],
+  "tools": [
+    "@rightplace/email.health",
+    "@rightplace/email.list",
+    "@rightplace/email.get",
+    "@rightplace/email.send",
+    "@rightplace/email.openCompose",
+    "@rightplace/email.sync",
+    "@rightplace/email.getOverview",
+    "@rightplace/email.getTimeseries",
+    "@rightplace/email.listAccounts",
+    "@rightplace/email.listMailboxes",
+    "@rightplace/email.listMessages",
+    "@rightplace/email.getBody",
+    "@rightplace/email.syncMailbox",
+    "@rightplace/email.syncStatus",
+    "@rightplace/email.repairSync",
+    "@rightplace/email.setFlags",
+    "@rightplace/email.move",
+    "@rightplace/email.setCategory",
+    "@rightplace/email.setOfflineCachePin",
+    "@rightplace/email.createTag",
+    "@rightplace/email.tagMessages",
+    "@rightplace/email.untagMessages",
+    "@rightplace/email.tagsForMessages",
+    "@rightplace/email.listTags",
+    "@rightplace/email.search",
+    "@rightplace/email.searchServer",
+    "@rightplace/email.getAttachments",
+    "@rightplace/email.listAttachmentParts",
+    "@rightplace/email.saveDraft",
+    "@rightplace/email.listContacts",
+    "@rightplace/email.fetchBody",
+    "@rightplace/email.fetchAttachment",
+    "@rightplace/email.getThread",
+    "@rightplace/email.listDrafts",
+    "@rightplace/email.listViews",
+    "@rightplace/email.deleteDraft",
+    "@rightplace/email.deleteMessages"
+  ],
+  "toolVersion": "2026-06-06-000001",
+  "events": {
+    "publishes": [],
+    "subscribes": [
+      "resource-updated",
+      "email-sync"
+    ]
+  },
+  "outboundUrl": [],
+  "folderTemplate": "rightplace/email/{slug}",
+  "globalRoutes": [
+    {
+      "path": "/settings/messages",
+      "label": "Messages",
+      "icon": "Mail",
+      "section": "settings",
+      "primary": false
+    }
+  ],
+  "frontend": {
+    "entry": "dist/index.js",
+    "mount": "mount"
+  },
+  "widgetPanels": [],
+  "skills": [
+    {
+      "id": "compose-email",
+      "title": "Compose an Email",
+      "description": "Assemble a SendEmailInput payload (to / cc / bcc / subject / bodyText / bodyHtml) ready to hand to `@rightplace/email.send` for an Email Applet, which sends from its one account. Pure composition; no transport.",
+      "path": "skills/compose-email.md",
+      "requires": [
+        {
+          "method": "@rightplace/email.send"
+        },
+        {
+          "method": "@rightplace/email.get"
+        }
+      ]
+    },
+    {
+      "id": "inspect-inbox",
+      "title": "Inspect the Inbox",
+      "description": "List thread summaries, fetch a message's headers/metadata, or trigger a sync for an Email Applet's one account — read-only inspection keyed by mailboxId / messageId. No mutation.",
+      "path": "skills/inspect-inbox.md",
+      "requires": [
+        {
+          "method": "@rightplace/email.sync"
+        },
+        {
+          "method": "@rightplace/email.list"
+        },
+        {
+          "method": "@rightplace/email.get"
+        }
+      ]
+    },
+    {
+      "id": "send-via-smtp",
+      "title": "Send an Email via SMTP",
+      "description": "Hand a SendEmailInput { to[], subject, bodyText/bodyHtml, ... } to `@rightplace/email.send` for an Email Applet, which delivers from its one account via SMTP (or OAuth2) and appends a copy to the IMAP Sent folder. Returns null. Outward-facing — confirm first.",
+      "path": "skills/send-via-smtp.md",
+      "requires": [
+        {
+          "method": "@rightplace/email.send"
+        },
+        {
+          "method": "@rightplace/email.get"
+        }
+      ]
+    }
+  ]
+}

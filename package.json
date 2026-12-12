@@ -1,0 +1,8 @@
+{
+  "name": "@rightplace-app/email",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:backend": "cargo test --manifest-path backend/Cargo.toml"
+  }
+}
