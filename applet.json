@@ -7,7 +7,7 @@
     "commands": []
   },
   "id": "@rightplace/email",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "package": {
     "sdkVersion": "^0.1.0",
     "minHostVersion": "1.0.0-rc.20",
@@ -47,6 +47,7 @@
     "credentials:store",
     "events:emit",
     "resources:read",
+    "resources:write",
     "system:sidecar",
     "lifecycle:resources",
     "resource:config:write",

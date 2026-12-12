@@ -11,6 +11,7 @@ import { loadPreferences } from "./settings/desktopPreferences";
 import { setEmailCtx } from "./mail/lib/host";
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
 import EmailAppletRoot from "./mail/EmailAppletRoot";
+import AddEmailView from "./mail/AddEmailView";
 import { subscribeResourceDelete } from "./mail/lib/accountBinding";
 
 const APPLET_ID = "@rightplace/email";
@@ -47,7 +48,9 @@ export function mount(container: HTMLElement, _ctx: MountCtxLike): MountReturn {
   const root: Root = createRoot(container);
   const page = _ctx.tabPath === "/settings/messages"
     ? createElement(MessagesPreferences)
-    : createElement(EmailAppletRoot, { ctx: _ctx });
+    : _ctx.tabPath === "add"
+      ? createElement(AddEmailView, { ctx: _ctx })
+      : createElement(EmailAppletRoot, { ctx: _ctx });
   void loadPreferences(_ctx).finally(() => {
     root.render(createElement(ConfirmProvider, null, createElement(ToastProvider, null, page)));
   });

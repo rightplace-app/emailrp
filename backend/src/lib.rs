@@ -409,10 +409,13 @@ fn search_body(ctx: &Ctx, params: Value) -> R {
 
 fn list_accounts(ctx: &Ctx, _: Value) -> R {
     let rows = db::query(ctx, SQL_LIST_ACCOUNTS, vec![])?;
-    // For an Email Applet: its one account only.
-    let rows = match scope::bound_account(ctx)? {
-        Some(account) => rows.into_iter().filter(|r| r.get("id").and_then(Value::as_i64) == Some(account)).collect(),
-        None => rows,
+    // For an Email Applet: its one account only, and none while its address is
+    // not connected on this device (the page then shows the connect form).
+    let rows = match scope::bound_account(ctx) {
+        Ok(Some(account)) => rows.into_iter().filter(|r| r.get("id").and_then(Value::as_i64) == Some(account)).collect(),
+        Ok(None) => rows,
+        Err(err) if err.code.as_deref() == Some(scope::NOT_CONNECTED) => Vec::new(),
+        Err(err) => return Err(err),
     };
     Ok(rows_mapped(rows, db::map_account))
 }
