@@ -3086,7 +3086,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.updateAccount",
@@ -3099,7 +3103,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.removeAccount",
@@ -3112,7 +3120,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.connectGoogle",
@@ -3125,7 +3137,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.testConnection",
@@ -3138,7 +3154,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
     },
     {
       "name": "@rightplace/email.testConnectionRaw",
@@ -3151,7 +3171,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.connProfiles",
@@ -3164,7 +3188,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
     },
     {
       "name": "@rightplace/email.startServices",
@@ -3177,7 +3205,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.stopSync",
@@ -3190,7 +3222,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.syncMailboxList",
@@ -3203,7 +3239,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.setViewActive",
@@ -3216,7 +3256,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.setSyncPaused",
@@ -3229,7 +3273,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.archiveMessages",
@@ -3242,7 +3290,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.searchAdvanced",
@@ -3255,7 +3307,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
     },
     {
       "name": "@rightplace/email.saveAttachment",
@@ -3268,7 +3324,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.stageAttachmentsForDrag",
@@ -3281,7 +3341,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.addDraftAttachment",
@@ -3294,7 +3358,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.removeDraftAttachment",
@@ -3307,7 +3375,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.listSignatures",
@@ -3320,7 +3392,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
     },
     {
       "name": "@rightplace/email.accountSignatures",
@@ -3333,7 +3409,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
     },
     {
       "name": "@rightplace/email.createSignature",
@@ -3346,7 +3426,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.updateSignature",
@@ -3359,7 +3443,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.deleteSignature",
@@ -3372,7 +3460,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.assignSignature",
@@ -3385,7 +3477,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.saveView",
@@ -3398,7 +3494,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     },
     {
       "name": "@rightplace/email.deleteView",
@@ -3411,7 +3511,11 @@
       "paramsSchema": {
         "type": "object"
       },
-      "returnsSchema": {}
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
     }
   ],
   "tools": [
