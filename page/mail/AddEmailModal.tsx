@@ -3,7 +3,7 @@
 // takes the account details (ConnectEmailAccount with that method), step 3
 // confirms. `onConnected` lists the account in the Applet and throws when it
 // cannot (the form then shows the error and the account is removed).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal } from "@rightplace/ui";
 import { ArrowLeft, CheckCircle2, ChevronRight, KeyRound, Mail, Server } from "lucide-react";
 import type { Account } from "./stores/emailStore";
@@ -73,6 +73,20 @@ export default function AddEmailModal({ open, onClose, onConnected, checkAddress
 
   const stepIndex = STEPS.findIndex((s) => s.id === step);
 
+  // Each step focuses its first field the user can type in (UI guideline:
+  // forms focus their first input when they appear).
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open || step !== "details") return;
+    const frame = requestAnimationFrame(() => {
+      const field = bodyRef.current?.querySelector<HTMLElement>(
+        "input:not([type=hidden]):not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled])",
+      );
+      field?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, step, method]);
+
   return (
     <Modal open={open} onClose={onClose} size="lg" height={600} aria-label="Add email" className="comp-email-add-modal flex flex-col">
       <div className="comp-email-add-modal__header shrink-0 px-6 pt-5 pb-4 border-b border-border/40">
@@ -96,7 +110,7 @@ export default function AddEmailModal({ open, onClose, onConnected, checkAddress
         </ol>
       </div>
 
-      <div className="comp-email-add-modal__body flex-1 min-h-0 overflow-y-auto px-6 py-5">
+      <div ref={bodyRef} className="comp-email-add-modal__body flex-1 min-h-0 overflow-y-auto px-6 py-5">
         {step === "method" && (
           <div className="comp-email-add-modal__methods flex flex-col gap-3">
             {METHODS.map((m) => {
