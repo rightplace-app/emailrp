@@ -13,6 +13,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { RefreshCw, ChevronRight, BarChart3, Settings, AlertTriangle, Plus, Trash2 } from "lucide-react";
 import { useAccountErrors } from "./hooks/useEmailSyncFooter";
+import { mailboxOrderVersionAtom, moveIds, sortMailboxes, writeMailboxOrder } from "./lib/mailboxOrder";
+import { useSetAtom } from "jotai";
 import { ContextMenu, ScrollArea, type ContextMenuItem, type ContextMenuState } from "@rightplace/ui";
 import { useSidebarHost, type SidebarAction } from "@rightplace/applet-sdk/v2";
 import { EditAccountModal } from "../settings/EditAccountModal";
@@ -148,10 +150,47 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
     },
   ], [actions]);
 
+  // ── Order (owner, 2026-12-16: accounts and mailboxes are reordered by dragging) ──
+  const orderVersion = useAtomValue(mailboxOrderVersionAtom);
+  const bumpOrder = useSetAtom(mailboxOrderVersionAtom);
+  const orderedMailboxes = useMemo(() => {
+    const out: Record<number, Mailbox[]> = { ...mailboxes };
+    for (const a of accounts) {
+      if (mailboxes[a.id]) out[a.id] = sortMailboxes(a.email, mailboxes[a.id]);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mailboxes, accounts, orderVersion]);
+
+  /** Move accounts (ids) before `beforeId`; the order is the Applet's address list. */
+  const reorderAccounts = (ids: number[], beforeId: number | null) => {
+    const next = moveIds(accounts.map((a) => a.id), ids, beforeId);
+    const emails = next.map((id) => accounts.find((a) => a.id === id)?.email).filter((e): e is string => !!e);
+    void actions?.reorderAccounts(emails);
+  };
+  /** Move mailboxes of one account before `beforeId`; kept on this device. */
+  const reorderMailboxes = (accountId: number, ids: number[], beforeId: number | null) => {
+    const account = accounts.find((a) => a.id === accountId);
+    const list = orderedMailboxes[accountId];
+    if (!account || !list) return;
+    const next = moveIds(list.map((mb) => mb.id), ids, beforeId);
+    writeMailboxOrder(account.email, next.map((id) => list.find((mb) => mb.id === id)?.path).filter((p): p is string => !!p));
+    bumpOrder((v) => v + 1);
+  };
+
+  // In-page drag: rows move among their siblings (accounts, or one account's mailboxes).
+  const [drag, setDrag] = useState<{ kind: "account" | "mailbox"; accountId: number; id: number } | null>(null);
+  const dropBefore = (e: React.DragEvent<HTMLElement>, id: number, siblings: number[]): number | null => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (e.clientY < rect.top + rect.height / 2) return id;
+    const i = siblings.indexOf(id);
+    return i >= 0 && i < siblings.length - 1 ? siblings[i + 1] : null;
+  };
+
   // ── Host sidebar ──────────────────────────────────────────────────
   const model = useMemo(() => buildEmailSidebarModel({
     accounts,
-    mailboxes,
+    mailboxes: orderedMailboxes,
     loading,
     collapsed,
     selectedMailboxId,
@@ -162,7 +201,7 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
     missingAddresses,
     refreshing,
     isHidden: (mb) => isImapNamespace(mb.name),
-  }), [accounts, mailboxes, loading, collapsed, selectedMailboxId, selectedAccountId, overviewActive, errors.length, errorsActive, missingAddresses, refreshing]);
+  }), [accounts, orderedMailboxes, loading, collapsed, selectedMailboxId, selectedAccountId, overviewActive, errors.length, errorsActive, missingAddresses, refreshing]);
 
   const onAction = (action: SidebarAction, host: { presentMenu(token: string, items: ContextMenuItem[]): void }) => {
     switch (action.type) {
@@ -187,6 +226,23 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
         setCollapsed(new Set(accounts.filter((a) => !open.has(`account:${a.id}`)).map((a) => a.id)));
         for (const a of accounts) {
           if (open.has(`account:${a.id}`) && !mailboxes[a.id]) loadMailboxes(a.id).catch(() => {});
+        }
+        return;
+      }
+      case "reorder": {
+        // Tree reorder among siblings (hosts that offer it); `ids` share one parent.
+        if ((action as { blockId: string }).blockId !== TREE_ID) return;
+        const targets = action.ids.map(parseItemId);
+        const before = action.beforeId ? parseItemId(action.beforeId) : null;
+        if (targets.every((t) => t?.kind === "account")) {
+          const ids = targets.map((t) => (t as { accountId: number }).accountId);
+          reorderAccounts(ids, before?.kind === "account" ? before.accountId : null);
+        } else if (targets.every((t) => t?.kind === "mailbox")) {
+          const first = targets[0] as { accountId: number };
+          const ids = targets
+            .filter((t) => (t as { accountId: number }).accountId === first.accountId)
+            .map((t) => (t as { mailboxId: number }).mailboxId);
+          reorderMailboxes(first.accountId, ids, before?.kind === "mailbox" ? before.mailboxId : null);
         }
         return;
       }
@@ -288,7 +344,8 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
         <div className="flex-1 overflow-hidden min-h-0 flex flex-col">
           <ScrollArea overflowX="hidden" className="comp-messages-view__account-view flex-1 min-h-0 px-1">
             {accounts.map((account) => {
-              const accountMailboxes = mailboxes[account.id] || [];
+              const accountMailboxes = orderedMailboxes[account.id] || [];
+              const accountIds = accounts.map((a) => a.id);
               const expanded = !collapsed.has(account.id);
 
               return (
@@ -302,6 +359,19 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
                   {/* Account header */}
                   <div
                     className="comp-messages-view__account-header group flex items-center rounded-md hover:bg-foreground/5"
+                    draggable={accounts.length > 1}
+                    onDragStart={(e) => {
+                      setDrag({ kind: "account", accountId: account.id, id: account.id });
+                      e.dataTransfer.effectAllowed = "move";
+                    }}
+                    onDragEnd={() => setDrag(null)}
+                    onDragOver={(e) => { if (drag?.kind === "account") e.preventDefault(); }}
+                    onDrop={(e) => {
+                      if (drag?.kind !== "account") return;
+                      e.preventDefault();
+                      reorderAccounts([drag.id], dropBefore(e, account.id, accountIds));
+                      setDrag(null);
+                    }}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       setMenu({ x: e.clientX, y: e.clientY, items: buildAccountMenu(account) });
@@ -352,6 +422,20 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
                             <button
                               key={mb.id}
                               onClick={() => handleMailboxClick(account.id, mb.id)}
+                              draggable
+                              onDragStart={(e) => {
+                                setDrag({ kind: "mailbox", accountId: account.id, id: mb.id });
+                                e.dataTransfer.effectAllowed = "move";
+                              }}
+                              onDragEnd={() => setDrag(null)}
+                              onDragOver={(e) => { if (drag?.kind === "mailbox" && drag.accountId === account.id) e.preventDefault(); }}
+                              onDrop={(e) => {
+                                if (drag?.kind !== "mailbox" || drag.accountId !== account.id) return;
+                                e.preventDefault();
+                                const siblings = accountMailboxes.filter((m) => !isImapNamespace(m.name)).map((m) => m.id);
+                                reorderMailboxes(account.id, [drag.id], dropBefore(e, mb.id, siblings));
+                                setDrag(null);
+                              }}
                               data-rp-id={String(mb.id)}
                               data-rp-type="email.mailbox"
                               data-rp-label={displayName}

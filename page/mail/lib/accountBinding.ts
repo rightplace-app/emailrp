@@ -125,6 +125,17 @@ export function addAddress(ctx: AppletCtx, resourceId: string, address: string):
   );
 }
 
+/** Put this Applet's addresses in `ordered` order (the sidebar's account order). */
+export function reorderAddresses(ctx: AppletCtx, resourceId: string, ordered: string[]): Promise<string[]> {
+  return updateAddresses(ctx, resourceId, (current) => {
+    const rank = (a: string) => {
+      const i = ordered.findIndex((o) => sameAddress(o, a));
+      return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+    };
+    return [...current].sort((a, b) => rank(a) - rank(b));
+  });
+}
+
 /** Take `address` out of this Applet. */
 export function removeAddress(ctx: AppletCtx, resourceId: string, address: string): Promise<string[]> {
   return updateAddresses(ctx, resourceId, (current) => current.filter((a) => !sameAddress(a, address)));

@@ -117,7 +117,10 @@ export function buildEmailSidebarModel(input: BuildEmailSidebarModelInput): Side
     multiSelect: false,
     draggable: false,
     flyout: false,
-  }];
+    // Rows move among their siblings (accounts; one account's mailboxes) on hosts
+    // that offer tree reorder; older hosts drop the field.
+    ...({ reorderable: true } as object),
+  } as SidebarBlock];
 
   return {
     title: "Mailboxes",

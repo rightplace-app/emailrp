@@ -10,6 +10,8 @@ export interface EmailAppletActions {
   /** Connect an account again with another sign-in method (asks first): its
    *  connection on this device is removed and Add email opens at the details step. */
   switchMethod(account: Account, method: Method): Promise<void>;
+  /** Put the Applet's accounts in this order (addresses). */
+  reorderAccounts(emails: string[]): Promise<void>;
   /** Take an account out of this Applet (asks first). */
   removeFromApplet(account: Account): Promise<void>;
   /** Addresses this Applet lists that have no account on this device. */

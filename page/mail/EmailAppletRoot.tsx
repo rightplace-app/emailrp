@@ -24,6 +24,7 @@ import {
   configAddresses,
   reconcileAccounts,
   removeAddress,
+  reorderAddresses,
   sameAddress,
 } from "./lib/accountBinding";
 import { EmailAppletActionsContext, type EmailAppletActions } from "./lib/appletActions";
@@ -149,12 +150,18 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
     setAdding({ fixedAddress: account.email, method });
   }, [confirm, loadAccounts]);
 
+  const reorderAccounts = useCallback(async (emails: string[]) => {
+    const next = await reorderAddresses(ctx, resourceId, emails);
+    setState({ kind: "ready", addresses: next });
+  }, [ctx, resourceId]);
+
   const actions = useMemo<EmailAppletActions>(() => ({
     openAddEmail: (fixedAddress) => setAdding({ fixedAddress: fixedAddress ?? null }),
     switchMethod,
+    reorderAccounts,
     removeFromApplet,
     missingAddresses,
-  }), [switchMethod, removeFromApplet, missingAddresses]);
+  }), [switchMethod, reorderAccounts, removeFromApplet, missingAddresses]);
 
   const modal = (
     <AddEmailModal
