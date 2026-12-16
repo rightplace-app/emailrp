@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { RefreshCw, ChevronRight, BarChart3, Settings, AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { useAccountErrors } from "./hooks/useEmailSyncFooter";
 import { ContextMenu, ScrollArea, type ContextMenuItem, type ContextMenuState } from "@rightplace/ui";
 import { useSidebarHost, type SidebarAction } from "@rightplace/applet-sdk/v2";
 import { EditAccountModal } from "../settings/EditAccountModal";
@@ -21,6 +22,7 @@ import {
   selectedAccountIdAtom,
   selectedMailboxIdAtom,
   emailOverviewActiveAtom,
+  emailErrorsActiveAtom,
 } from "./stores/emailAtoms";
 import { getMailboxIcon, getMailboxDisplayName } from "./lib/mailboxIcons";
 import { emailCtx } from "./lib/host";
@@ -45,7 +47,18 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
   const startServices = useEmailStore((s) => s.startServices);
   const [refreshing, setRefreshing] = useState(false);
   const servicesStartedRef = useRef(false);
-  const [overviewActive, setOverviewActive] = useAtom(emailOverviewActiveAtom);
+  const [overviewActive, setOverviewActiveRaw] = useAtom(emailOverviewActiveAtom);
+  const [errorsActive, setErrorsActive] = useAtom(emailErrorsActiveAtom);
+  const errors = useAccountErrors(accounts);
+  // Overview, Errors and a mailbox are one choice: picking one leaves the others.
+  const setOverviewActive = (active: boolean) => {
+    setErrorsActive(false);
+    setOverviewActiveRaw(active);
+  };
+  const showErrors = () => {
+    setOverviewActiveRaw(false);
+    setErrorsActive(true);
+  };
   const [selectedAccountId, setSelectedAccountId] = useAtom(selectedAccountIdAtom);
   const [selectedMailboxId, setSelectedMailboxId] = useAtom(selectedMailboxIdAtom);
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(() => new Set());
@@ -144,10 +157,12 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
     selectedMailboxId,
     selectedAccountId,
     overviewActive,
+    errorCount: errors.length,
+    errorsActive,
     missingAddresses,
     refreshing,
     isHidden: (mb) => isImapNamespace(mb.name),
-  }), [accounts, mailboxes, loading, collapsed, selectedMailboxId, selectedAccountId, overviewActive, missingAddresses, refreshing]);
+  }), [accounts, mailboxes, loading, collapsed, selectedMailboxId, selectedAccountId, overviewActive, errors.length, errorsActive, missingAddresses, refreshing]);
 
   const onAction = (action: SidebarAction, host: { presentMenu(token: string, items: ContextMenuItem[]): void }) => {
     switch (action.type) {
@@ -160,6 +175,7 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
         const target = parseItemId(action.id);
         if (!target) return;
         if (target.kind === "overview") setOverviewActive(true);
+        else if (target.kind === "errors") showErrors();
         else if (target.kind === "mailbox") handleMailboxClick(target.accountId, target.mailboxId);
         else if (target.kind === "account") toggleAccount(target.accountId);
         else if (target.kind === "missing") actions?.openAddEmail(target.address);
@@ -238,12 +254,28 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
           </div>
         </div>
 
+        {/* Errors (only while an account has one) */}
+        {errors.length > 0 && (
+          <div className="px-3 pb-1 shrink-0">
+            <button
+              onClick={showErrors}
+              className={`comp-messages-view__errors flex items-center gap-2 w-full px-2 py-[5px] rounded-md text-left group ${
+                errorsActive ? "bg-foreground/10" : "hover:bg-foreground/5"
+              }`}
+            >
+              <AlertTriangle size={13} className="shrink-0 text-amber-500" />
+              <span className={`truncate flex-1 ${errorsActive ? "font-medium" : ""}`}>Errors</span>
+              <span className="comp-messages-view__errors-count text-[11px] tabular-nums text-muted-foreground">{errors.length}</span>
+            </button>
+          </div>
+        )}
+
         {/* Overview */}
         <div className="px-3 pb-2 shrink-0">
           <button
             onClick={() => setOverviewActive(true)}
             className={`comp-messages-view__overview flex items-center gap-2 w-full px-2 py-[5px] rounded-md text-left group ${
-              overviewActive ? "bg-foreground/10" : "hover:bg-foreground/5"
+              overviewActive && !errorsActive ? "bg-foreground/10" : "hover:bg-foreground/5"
             }`}
           >
             <BarChart3 size={13} className="shrink-0 opacity-70 group-hover:opacity-80" />
@@ -315,7 +347,7 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
                         accountMailboxes.filter((mb) => !isImapNamespace(mb.name)).map((mb) => {
                           const Icon = getMailboxIcon(mb.role, mb.name);
                           const displayName = getMailboxDisplayName(mb.name, mb.path);
-                          const isSelected = mb.id === selectedMailboxId && !overviewActive;
+                          const isSelected = mb.id === selectedMailboxId && !overviewActive && !errorsActive;
                           return (
                             <button
                               key={mb.id}

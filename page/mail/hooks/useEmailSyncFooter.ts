@@ -1,24 +1,42 @@
-// Mail sync state of this Email Applet's accounts in the global footer
-// (`ctx.sdk.workspaces.setFooter`; owner, 2026-12-16). This is the Applet's
-// own mail fetching from the mail server, one item per account: fetching with
-// a percentage, a sign-in or fetch failure (amber), or when mail was last
-// updated. Core's own sync state stays at the footer's left end.
-import { useEffect, useMemo, useState } from "react";
+// Mail sync state of this Email Applet's accounts (owner, 2026-12-16): one poll
+// of each account's sync status, shared by the global footer
+// (`ctx.sdk.workspaces.setFooter`), the sidebar's Errors item and the errors
+// view. The footer shows one item per account (syncing with a percentage, a
+// failure, or when mail was last synced) in the default colour; the details of
+// a failure are in the Errors view. Core's own sync state stays at the footer's
+// left end.
+import { useEffect, useMemo } from "react";
+import { atom, useAtomValue, useSetAtom } from "jotai";
 import type { FooterItem } from "@rightplace/applet-sdk/v2";
 import { emailCtx, invoke } from "../lib/host";
 import { connectErrorMessage } from "../lib/connectErrors";
 import type { Account } from "../stores/emailStore";
 import { useEmailStore } from "../stores/emailStore";
 
-interface SyncStatus {
+export interface SyncStatus {
   pending: number;
   running: number;
   completed: number;
   total: number;
   runningMailbox: string | null;
   lastError: string | null;
+  lastErrorAt?: string | null;
   lastSyncedAt: string | null;
-  health?: { lastError: string | null; lastSuccessAt: string | null } | null;
+  health?: { lastError: string | null; lastErrorAt?: string | null; lastSuccessAt: string | null } | null;
+}
+
+/** Latest sync status per account id, written by `useEmailSyncState`. */
+export const accountSyncStatusAtom = atom<Record<number, SyncStatus | null>>({});
+
+export interface AccountError {
+  accountId: number;
+  email: string;
+  /** One plain sentence for the user. */
+  message: string;
+  /** The text the server or Core returned. */
+  detail: string;
+  kind: "signIn" | "sync";
+  at: string | null;
 }
 
 const POLL_MS = 5000;
@@ -36,20 +54,54 @@ function sinceText(at: string | null | undefined): string | null {
   return `${Math.floor(hours / 24)} d ago`;
 }
 
+/** The current error of each account, if any (pure; exported for tests). */
+export function accountErrors(
+  accounts: Account[],
+  statuses: Record<number, SyncStatus | null>,
+  fetchErrors: Record<number, string>,
+): AccountError[] {
+  const out: AccountError[] = [];
+  for (const account of accounts) {
+    const status = statuses[account.id] ?? null;
+    if (account.authStatus === "expired") {
+      out.push({
+        accountId: account.id,
+        email: account.email,
+        kind: "signIn",
+        message: "The sign-in expired. Reconnect to resume syncing.",
+        detail: "authStatus: expired",
+        at: null,
+      });
+      continue;
+    }
+    const detail = fetchErrors[account.id] || status?.lastError || status?.health?.lastError || null;
+    if (detail) {
+      out.push({
+        accountId: account.id,
+        email: account.email,
+        kind: "sync",
+        message: connectErrorMessage(detail),
+        detail,
+        at: status?.lastErrorAt ?? status?.health?.lastErrorAt ?? null,
+      });
+    }
+  }
+  return out;
+}
+
 /** The footer item for one account (pure; exported for tests). */
 export function footerItemFor(
   account: Account,
   status: SyncStatus | null,
-  fetchError: string | undefined,
+  error: AccountError | undefined,
   several: boolean,
 ): FooterItem {
   const who = several ? `${account.email.split("@")[0]}: ` : "";
-  const error = fetchError || status?.lastError || status?.health?.lastError || null;
-  if (account.authStatus === "expired") {
-    return { text: `${who}Sign-in expired`, tone: "attention", title: `${account.email}: sign-in expired. Reconnect to resume syncing.` };
-  }
   if (error) {
-    return { text: `${who}Mail sync failed`, tone: "attention", title: `${account.email}: ${connectErrorMessage(error)}` };
+    return {
+      text: `${who}${error.kind === "signIn" ? "Sign-in expired" : "Mail sync failed"}`,
+      title: `${account.email}: ${error.message} See Errors in the sidebar.`,
+    };
   }
   if (status && status.pending + status.running > 0) {
     const percent = status.total > 0 ? Math.round((status.completed / status.total) * 100) : 0;
@@ -65,10 +117,18 @@ export function footerItemFor(
   return { text: `${who}Mail not synced yet`, tone: "muted", title: `${account.email}: no mail synced yet` };
 }
 
-/** Publish the accounts' mail sync state to the footer while the page is mounted. */
-export function useEmailSyncFooter(accounts: Account[]): void {
-  const syncErrors = useEmailStore((s) => s.syncErrors);
-  const [statuses, setStatuses] = useState<Record<number, SyncStatus | null>>({});
+/** The accounts' current errors, from the shared poll and the store. */
+export function useAccountErrors(accounts: Account[]): AccountError[] {
+  const statuses = useAtomValue(accountSyncStatusAtom);
+  const fetchErrors = useEmailStore((s) => s.syncErrors);
+  return useMemo(() => accountErrors(accounts, statuses, fetchErrors), [accounts, statuses, fetchErrors]);
+}
+
+/** Poll the accounts' sync status and publish the footer while the page is mounted. */
+export function useEmailSyncState(accounts: Account[]): void {
+  const setStatuses = useSetAtom(accountSyncStatusAtom);
+  const statuses = useAtomValue(accountSyncStatusAtom);
+  const errors = useAccountErrors(accounts);
   const ids = accounts.map((a) => a.id).join(",");
 
   useEffect(() => {
@@ -91,8 +151,13 @@ export function useEmailSyncFooter(accounts: Account[]): void {
   }, [ids]);
 
   const items = useMemo(
-    () => accounts.slice(0, 6).map((a) => footerItemFor(a, statuses[a.id] ?? null, syncErrors[a.id], accounts.length > 1)),
-    [accounts, statuses, syncErrors],
+    () => accounts.slice(0, 6).map((a) => footerItemFor(
+      a,
+      statuses[a.id] ?? null,
+      errors.find((e) => e.accountId === a.id),
+      accounts.length > 1,
+    )),
+    [accounts, statuses, errors],
   );
   const key = JSON.stringify(items);
 

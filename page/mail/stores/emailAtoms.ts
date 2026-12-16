@@ -71,6 +71,9 @@ export const selectedMessageIdAtom = atom<number | null>(null);
  */
 export const emailOverviewActiveAtom = atom(false);
 
+/** When true, the main pane shows the Errors view (the sidebar's Errors item). */
+export const emailErrorsActiveAtom = atom(false);
+
 /** Currently selected thread ID (persisted) */
 const _selectedThreadIdBase = atom<number | null>(null);
 export const selectedThreadIdAtom = atom(

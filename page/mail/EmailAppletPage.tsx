@@ -14,6 +14,7 @@ import {
   selectedAccountIdAtom,
   boundAccountIdsAtom,
   emailOverviewActiveAtom,
+  emailErrorsActiveAtom,
   emailListWidthAtom,
 } from "./stores/emailAtoms";
 import EmailMessageList from "./EmailMessageList";
@@ -28,7 +29,8 @@ import ComposePane from "./ComposePane";
 import MailboxSidebar, { MAILBOX_COLUMN_WIDTH } from "./MailboxSidebar";
 import { useOpenCompose } from "./hooks/useOpenCompose";
 import { useMailPatches } from "./hooks/useMailPatches";
-import { useEmailSyncFooter } from "./hooks/useEmailSyncFooter";
+import { useEmailSyncState, useAccountErrors } from "./hooks/useEmailSyncFooter";
+import EmailErrorsPanel from "./EmailErrorsPanel";
 
 export default function MessagesPage() {
   const openCompose = useOpenCompose();
@@ -48,7 +50,9 @@ export default function MessagesPage() {
     () => boundIds.map((id) => allAccounts.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a),
     [boundIds, allAccounts],
   );
-  useEmailSyncFooter(footerAccounts);
+  useEmailSyncState(footerAccounts);
+  const accountErrors = useAccountErrors(footerAccounts);
+  const errorsActive = useAtomValue(emailErrorsActiveAtom);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -94,7 +98,9 @@ export default function MessagesPage() {
       <EmailAuthExpiryRibbon />
       <div className="page-messages__body relative flex flex-1 min-w-0 min-h-0">
       <MailboxSidebar onHostSidebar={setHostSidebar} />
-      {overviewActive ? (
+      {errorsActive ? (
+        <EmailErrorsPanel accounts={footerAccounts} errors={accountErrors} />
+      ) : overviewActive ? (
         <EmailOverviewPanel />
       ) : (
         <>

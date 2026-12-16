@@ -7,6 +7,7 @@ import type { Account, Mailbox } from "../stores/emailStore";
 import { getMailboxDisplayName, getMailboxIconName } from "./mailboxIcons";
 
 export const OVERVIEW_ID = "overview";
+export const ERRORS_ID = "errors";
 export const TREE_ID = "mail";
 
 export interface BuildEmailSidebarModelInput {
@@ -18,6 +19,9 @@ export interface BuildEmailSidebarModelInput {
   selectedMailboxId: number | null;
   selectedAccountId: number | null;
   overviewActive: boolean;
+  /** Accounts with a current error; shows the Errors item at the top. */
+  errorCount: number;
+  errorsActive: boolean;
   /** Addresses this Applet lists with no account on this device. */
   missingAddresses: string[];
   refreshing: boolean;
@@ -31,6 +35,7 @@ export const missingItemId = (address: string) => `missing:${address}`;
 
 export type EmailSidebarTarget =
   | { kind: "overview" }
+  | { kind: "errors" }
   | { kind: "account"; accountId: number }
   | { kind: "mailbox"; accountId: number; mailboxId: number }
   | { kind: "missing"; address: string }
@@ -38,6 +43,7 @@ export type EmailSidebarTarget =
 
 export function parseItemId(id: string): EmailSidebarTarget {
   if (id === OVERVIEW_ID) return { kind: "overview" };
+  if (id === ERRORS_ID) return { kind: "errors" };
   if (id.startsWith("missing:")) return { kind: "missing", address: id.slice("missing:".length) };
   const parts = id.split(":");
   if (parts[0] === "account" && parts.length === 2) {
@@ -53,7 +59,11 @@ export function parseItemId(id: string): EmailSidebarTarget {
 }
 
 export function buildEmailSidebarModel(input: BuildEmailSidebarModelInput): SidebarModel {
-  const items: SidebarItem[] = [{ id: OVERVIEW_ID, label: "Overview", icon: "BarChart3" }];
+  const items: SidebarItem[] = [];
+  if (input.errorCount > 0) {
+    items.push({ id: ERRORS_ID, label: "Errors", icon: "AlertTriangle", iconTone: "amber", trailing: String(input.errorCount) });
+  }
+  items.push({ id: OVERVIEW_ID, label: "Overview", icon: "BarChart3" });
   const loadingIds: string[] = [];
   for (const account of input.accounts) {
     const id = accountItemId(account.id);
@@ -89,7 +99,9 @@ export function buildEmailSidebarModel(input: BuildEmailSidebarModelInput): Side
     });
   }
 
-  const selected = input.overviewActive
+  const selected = input.errorsActive
+    ? [ERRORS_ID]
+    : input.overviewActive
     ? [OVERVIEW_ID]
     : input.selectedMailboxId != null && input.selectedAccountId != null
       ? [mailboxItemId(input.selectedAccountId, input.selectedMailboxId)]
