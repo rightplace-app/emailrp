@@ -7,7 +7,7 @@
     "commands": []
   },
   "id": "@rightplace/email",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "package": {
     "sdkVersion": "^0.1.0",
     "minHostVersion": "1.0.0-rc.20",

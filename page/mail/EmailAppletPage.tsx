@@ -4,7 +4,7 @@
 // no global /messages route, no RightPlace sign-in gate, no account list;
 // Settings and Agent are the host's Resource tabs; compose opens in the page.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { useResize, ResizeHandle } from "@rightplace/ui";
 import { Pencil, AlertTriangle, Loader2, ArrowLeft } from "lucide-react";
@@ -20,7 +20,8 @@ import {
 } from "./stores/emailAtoms";
 import EmailMessageList from "./EmailMessageList";
 import EmailMessageViewer from "./EmailMessageViewer";
-import EmailOverviewPanel from "./EmailOverviewPanel";
+// Loaded when Overview opens: its charts (recharts) need not load with the page.
+const EmailOverviewPanel = lazy(() => import("./EmailOverviewPanel"));
 import ShortcutHelpModal from "./components/ShortcutHelpModal";
 import { EmailShortcuts } from "./hooks/useEmailShortcuts";
 import { useEmailSyncActivity } from "./hooks/useEmailSyncActivity";
@@ -132,7 +133,9 @@ export default function MessagesPage() {
       {errorsActive ? (
         <EmailErrorsPanel accounts={footerAccounts} errors={accountErrors} />
       ) : overviewActive ? (
-        <EmailOverviewPanel />
+        <Suspense fallback={<div className="page-messages__overview-loading flex-1" />}>
+          <EmailOverviewPanel />
+        </Suspense>
       ) : narrow ? (
         <>
           {readingOpen && selectedThreadId != null ? (
