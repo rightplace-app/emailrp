@@ -249,6 +249,10 @@ fn get_resource_context(ctx: &Ctx, params: Value) -> R {
             let line = |label: &str, key: &str| truthy(&cfg[key]).then(|| format!("- **{label}:** {}", to_js_string(&cfg[key])));
             lines.extend(line("Protocol", "protocol"));
             lines.extend(line("Address", "emailAddress"));
+            let addresses = scope::config_addresses(cfg);
+            if !addresses.is_empty() {
+                lines.push(format!("- **Addresses:** {}", addresses.join(", ")));
+            }
             lines.extend(line("Username", "username"));
             for (label, host, port) in [("IMAP", "imapHost", "imapPort"), ("SMTP", "smtpHost", "smtpPort")] {
                 if truthy(&cfg[host]) {
@@ -409,13 +413,10 @@ fn search_body(ctx: &Ctx, params: Value) -> R {
 
 fn list_accounts(ctx: &Ctx, _: Value) -> R {
     let rows = db::query(ctx, SQL_LIST_ACCOUNTS, vec![])?;
-    // For an Email Applet: its one account only, and none while its address is
-    // not connected on this device (the page then shows the connect form).
-    let rows = match scope::bound_account(ctx) {
-        Ok(Some(account)) => rows.into_iter().filter(|r| r.get("id").and_then(Value::as_i64) == Some(account)).collect(),
-        Ok(None) => rows,
-        Err(err) if err.code.as_deref() == Some(scope::NOT_CONNECTED) => Vec::new(),
-        Err(err) => return Err(err),
+    // For an Email Applet: its own accounts that are connected on this device.
+    let rows = match scope::bound_accounts(ctx)? {
+        Some(accounts) => rows.into_iter().filter(|r| r.get("id").and_then(Value::as_i64).is_some_and(|id| accounts.contains(&id))).collect(),
+        None => rows,
     };
     Ok(rows_mapped(rows, db::map_account))
 }
@@ -591,14 +592,14 @@ page_ops! {
 
 /// Compose in the Email Applet of an account (owner decision D1 = A,
 /// 2026-12-11: the desktop compose window is retired). Finds the Email
-/// Resource whose address is the account's, announces the request on the
+/// Resource that lists the account's address, announces the request on the
 /// Applet's own event `@rightplace/email.compose`, and returns the Resource,
 /// so the caller opens its tab; an open Email page opens its composer.
 fn open_compose(ctx: &Ctx, params: Value) -> R {
     let mode = params.get("mode").filter(|v| !v.is_null()).cloned().unwrap_or(json!("new"));
     let account = field(&params, "accountId");
     let rows = db::query(ctx, "SELECT email FROM account WHERE id = ?", vec![account.clone()])?;
-    let address = rows.first().and_then(|r| r.get("email")).and_then(Value::as_str).map(str::to_lowercase);
+    let address = rows.first().and_then(|r| r.get("email")).and_then(Value::as_str).map(|a| a.trim().to_lowercase());
     let address = address.ok_or_else(|| MethodError::coded("not_found", "No email account with this id"))?;
     let mut resource_id = Value::Null;
     if let Ok(Value::Array(list)) = ctx.op("resources.listByType", json!({ "resourceType": "email" })) {
@@ -606,7 +607,7 @@ fn open_compose(ctx: &Ctx, params: Value) -> R {
             let id = field(&item, "id");
             let Ok(row) = ctx.op("resources.get", json!({ "id": id })) else { continue };
             let config: Value = row.get("configJson").and_then(Value::as_str).and_then(|c| serde_json::from_str(c).ok()).unwrap_or(Value::Null);
-            if config.get("emailAddress").and_then(Value::as_str).map(str::to_lowercase).as_deref() == Some(address.as_str()) {
+            if scope::config_addresses(&config).contains(&address) {
                 resource_id = id;
                 break;
             }

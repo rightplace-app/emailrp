@@ -58,3 +58,20 @@ export function getMailboxDisplayName(name: string, path: string): string {
 
 /** Default icon for when no mailbox is selected */
 export const DefaultMailboxIcon = Mail;
+
+const ICON_NAMES = new Map<LucideIcon, string>([
+  [Inbox, "Inbox"],
+  [Send, "Send"],
+  [FileEdit, "FileEdit"],
+  [Trash2, "Trash2"],
+  [ShieldAlert, "ShieldAlert"],
+  [Archive, "Archive"],
+  [Star, "Star"],
+  [Mail, "Mail"],
+  [Folder, "Folder"],
+]);
+
+/** The Lucide export name of a mailbox's icon, for the host sidebar model. */
+export function getMailboxIconName(role: string | null, name: string): string {
+  return ICON_NAMES.get(getMailboxIcon(role, name)) ?? "Folder";
+}

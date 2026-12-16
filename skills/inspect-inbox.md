@@ -1,10 +1,10 @@
 # Inspect the Inbox
 
-List threads or messages, fetch a message body, check sync freshness, or force a sync — read-mostly inspection of a mailbox. Each Email Applet (an `email` Resource) holds exactly one email account: call these methods for that Email Applet and they work on its account only. `accountId` parameters are filled from the Applet and can be left out; mailbox, message, thread and tag ids from another account are refused (`EMAIL_NOT_IN_ACCOUNT`).
+List threads or messages, fetch a message body, check sync freshness, or force a sync — read-mostly inspection of a mailbox. Each Email Applet (an `email` Resource) holds one or more email accounts: call these methods for that Email Applet and they work on its accounts only. With one account, `accountId` parameters are filled from the Applet and can be left out; with several, name one of them (`EMAIL_ACCOUNT_REQUIRED` otherwise). Ids from an account outside the Applet are refused (`EMAIL_NOT_IN_ACCOUNT`).
 
 ## Resolve ids
 
-1. **Account** — `@rightplace/email.listAccounts` (no params) → the Applet's one account `{ id, email, displayName, provider, authMethod, isActive }`.
+1. **Account** — `@rightplace/email.listAccounts` (no params) → the Applet's accounts connected on this device, each `{ id, email, displayName, provider, authMethod, isActive }`.
 2. **Mailboxes** — `@rightplace/email.listMailboxes` (no params) → `{ id, role, name, unseenCount, totalMessages }`. The `id` is the **mailboxId**; `role:"inbox"` is the primary inbox.
 
 ## Check freshness / decide whether to resync

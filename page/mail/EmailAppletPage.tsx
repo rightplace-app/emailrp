@@ -1,4 +1,5 @@
-// Email Applet page for one account (one-account-per-applet design 3.4).
+// Email Applet page for the Applet's accounts (owner, 2026-12-16: several
+// accounts per Email Applet; the mailbox column moves to the app sidebar).
 // Copied from Core UI `src/pages/MessagesPage.tsx` (2026-12-11) and edited:
 // no global /messages route, no RightPlace sign-in gate, no account list;
 // Settings and Agent are the host's Resource tabs; compose opens in the page.
@@ -11,6 +12,7 @@ import { useEmailStore } from "./stores/emailStore";
 
 import {
   selectedAccountIdAtom,
+  boundAccountIdsAtom,
   emailOverviewActiveAtom,
   emailListWidthAtom,
 } from "./stores/emailAtoms";
@@ -23,12 +25,9 @@ import { useEmailSyncActivity } from "./hooks/useEmailSyncActivity";
 import { EmailShortcutScope } from "./components/EmailShortcutScope";
 import { useGoogleOAuthConnect } from "../settings/useGoogleOAuthConnect";
 import ComposePane from "./ComposePane";
-import MailboxSidebar from "./MailboxSidebar";
+import MailboxSidebar, { MAILBOX_COLUMN_WIDTH } from "./MailboxSidebar";
 import { useOpenCompose } from "./hooks/useOpenCompose";
 import { useMailPatches } from "./hooks/useMailPatches";
-
-/** Width of the mailbox column on the left of the message list. */
-const MAILBOX_COLUMN_WIDTH = 220;
 
 export default function MessagesPage() {
   const openCompose = useOpenCompose();
@@ -37,6 +36,9 @@ export default function MessagesPage() {
   const selectedAccountId = useAtomValue(selectedAccountIdAtom);
   const overviewActive = useAtomValue(emailOverviewActiveAtom);
   const [showHelp, setShowHelp] = useState(false);
+  // The mailbox column is in the app's left sidebar while the host shows it.
+  const [hostSidebar, setHostSidebar] = useState(false);
+  const mailboxColumnWidth = hostSidebar ? 0 : MAILBOX_COLUMN_WIDTH;
 
   useEmailSyncActivity(true);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -83,9 +85,7 @@ export default function MessagesPage() {
       <EmailShortcuts context="global" handlers={globalHandlers} enabled={true} />
       <EmailAuthExpiryRibbon />
       <div className="page-messages__body relative flex flex-1 min-w-0 min-h-0">
-      <div style={{ width: MAILBOX_COLUMN_WIDTH }} className="page-messages__mailboxes shrink-0 border-r-[0.5px] border-border overflow-y-auto">
-        <MailboxSidebar />
-      </div>
+      <MailboxSidebar onHostSidebar={setHostSidebar} />
       {overviewActive ? (
         <EmailOverviewPanel />
       ) : (
@@ -101,7 +101,7 @@ export default function MessagesPage() {
             edge="right"
             {...listHandleProps}
             className="absolute top-0 z-50 h-full w-[12px] cursor-col-resize outline-none"
-            style={{ left: MAILBOX_COLUMN_WIDTH + listWidth - 6 }}
+            style={{ left: mailboxColumnWidth + listWidth - 6 }}
           />
 
           {/* Right: Message viewer */}
@@ -137,8 +137,8 @@ export default function MessagesPage() {
  */
 function EmailAuthExpiryRibbon() {
   const allAccounts = useEmailStore((s) => s.accounts);
-  const boundAccountId = useAtomValue(selectedAccountIdAtom);
-  const accounts = allAccounts.filter((a) => a.id === boundAccountId);
+  const boundIds = useAtomValue(boundAccountIdsAtom);
+  const accounts = allAccounts.filter((a) => boundIds.includes(a.id));
   const loadAccounts = useEmailStore((s) => s.loadAccounts);
   const { loading: reauthing, error, connect: googleConnect, cancel: cancelReauth } = useGoogleOAuthConnect();
 

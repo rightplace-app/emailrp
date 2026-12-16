@@ -1,7 +1,8 @@
-// Email Applet entry. Each Email Resource holds one email account and its
-// page is the mail UI for that account (docs/design/features/email/
-// one-account-per-applet-design.md in rightplace-project). The global route
-// `/settings/messages` keeps the preferences that are not per account.
+// Email Applet entry. Each Email Resource holds one or more email accounts;
+// its page is the mail UI for them, and a new Email Applet starts with the Add
+// email onboarding (owner, 2026-12-16). The Add form only names the Applet.
+// The global route `/settings/messages` keeps the preferences that are not
+// per account.
 
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -11,7 +12,6 @@ import { loadPreferences } from "./settings/desktopPreferences";
 import { setEmailCtx } from "./mail/lib/host";
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
 import EmailAppletRoot from "./mail/EmailAppletRoot";
-import AddEmailView from "./mail/AddEmailView";
 import { subscribeResourceDelete } from "./mail/lib/accountBinding";
 
 const APPLET_ID = "@rightplace/email";
@@ -48,13 +48,9 @@ export function mount(container: HTMLElement, _ctx: MountCtxLike): MountReturn {
   const root: Root = createRoot(container);
   const page = _ctx.tabPath === "/settings/messages"
     ? createElement(MessagesPreferences)
-    : _ctx.tabPath === "add"
-      ? createElement(AddEmailView, { ctx: _ctx })
-      : createElement(EmailAppletRoot, { ctx: _ctx });
+    : createElement(EmailAppletRoot, { ctx: _ctx });
   const render = () => root.render(createElement(ConfirmProvider, null, createElement(ToastProvider, null, page)));
-  // The Add view needs no mail preferences; render it at once so the modal does not wait.
-  if (_ctx.tabPath === "add") render();
-  else void loadPreferences(_ctx).finally(render);
+  void loadPreferences(_ctx).finally(render);
 
   return {
     unmount: () => {

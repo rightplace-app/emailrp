@@ -1,50 +1,46 @@
-// Root of one Email Applet (one-account-per-applet design 3.1-3.4).
+// Root of one Email Applet (owner, 2026-12-16: one Email Applet holds several
+// email accounts; a new Email Applet starts with none and shows the Add email
+// onboarding).
 //
-// Reads this Resource's binding `{ emailAddress }` from its config. The
-// address is the key because Resource config travels between devices while
-// account ids are local to each device's mail.db. Without a local account for
-// the address it shows the connect screen; with one it shows the mail page. Every mount has its own jotai store, so two open Email Applets never
-// share a selection.
+// Reads this Resource's `{ emailAddresses }` from its config. The address is
+// the key because Resource config travels between devices while account ids
+// are local to each device's mail.db. With no account on this device it shows
+// the onboarding; otherwise the mail page for the accounts this device has.
+// Every mount has its own jotai store, so two open Email Applets never share a
+// selection.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Provider, createStore } from "jotai";
-import { Loader2 } from "lucide-react";
+import { Loader2, Mail, Plus } from "lucide-react";
+import { useConfirm } from "@rightplace/ui";
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
 import { useEmailStore, type Account } from "./stores/emailStore";
-import { bindSelectionAtom } from "./stores/emailAtoms";
+import { bindSelectionAtom, setBoundAccountsAtom } from "./stores/emailAtoms";
 import EmailAppletPage from "./EmailAppletPage";
-import ConnectEmailAccount from "./ConnectEmailAccount";
-import { addressBoundElsewhere, beginConnect, endConnect, reconcileAccounts } from "./lib/accountBinding";
+import AddEmailModal from "./AddEmailModal";
+import {
+  addAddress,
+  addressBoundElsewhere,
+  configAddresses,
+  reconcileAccounts,
+  removeAddress,
+  sameAddress,
+} from "./lib/accountBinding";
+import { EmailAppletActionsContext, type EmailAppletActions } from "./lib/appletActions";
 
-interface Binding {
-  accountId: number;
-  emailAddress: string;
-}
+export { sameAddress };
 
 type RootState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  /** `emailAddress` is set when the Applet is bound but this device has no account for it. */
-  | { kind: "unconnected"; emailAddress: string | null }
-  | { kind: "connected"; binding: Binding };
-
-function boundAddress(config: Record<string, unknown> | null | undefined): string | null {
-  const v = config?.emailAddress;
-  return typeof v === "string" && v.trim() ? v.trim() : null;
-}
-
-export function sameAddress(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
-}
-
-function localAccountFor(address: string): Account | undefined {
-  return useEmailStore.getState().accounts.find((a) => sameAddress(a.email, address));
-}
+  | { kind: "ready"; addresses: string[] };
 
 export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
   const resourceId = ctx.resourceId ?? "";
   const [state, setState] = useState<RootState>({ kind: "loading" });
   const loadAccounts = useEmailStore((s) => s.loadAccounts);
   const accounts = useEmailStore((s) => s.accounts);
+  const confirm = useConfirm();
+  const [adding, setAdding] = useState<{ fixedAddress: string | null } | null>(null);
 
   const load = useCallback(async () => {
     const resource = ctx.sdk.resource;
@@ -55,11 +51,7 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
     try {
       const config = await resource.getConfig<Record<string, unknown>>(resourceId);
       await loadAccounts();
-      const address = boundAddress(config);
-      const account = address ? localAccountFor(address) : undefined;
-      setState(account
-        ? { kind: "connected", binding: { accountId: account.id, emailAddress: account.email } }
-        : { kind: "unconnected", emailAddress: address });
+      setState({ kind: "ready", addresses: configAddresses(config) });
     } catch (err) {
       setState({ kind: "error", message: String(err) });
     }
@@ -67,50 +59,92 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
 
   useEffect(() => {
     void load();
-    // Remove accounts that no Email Applet holds any more (design 3.5).
+    // Remove accounts that no Email Applet lists any more.
     void reconcileAccounts(ctx).catch((err) => {
       console.warn("[@rightplace/email] account reconcile skipped:", err);
     });
   }, [load]);
 
-  // The account was removed elsewhere (another device or a reconcile).
-  useEffect(() => {
-    if (state.kind !== "connected") return;
-    if (!accounts.some((a) => a.id === state.binding.accountId)) {
-      setState({ kind: "unconnected", emailAddress: state.binding.emailAddress });
+  const addresses = state.kind === "ready" ? state.addresses : [];
+  const local = useMemo(
+    () => addresses
+      .map((address) => accounts.find((a) => sameAddress(a.email, address)))
+      .filter((a): a is Account => !!a),
+    [addresses, accounts],
+  );
+  const accountIds = useMemo(() => local.map((a) => a.id), [local]);
+  const missingAddresses = useMemo(
+    () => addresses.filter((address) => !accounts.some((a) => sameAddress(a.email, address))),
+    [addresses, accounts],
+  );
+
+  const checkAddress = useCallback(async (address: string) => {
+    if (await addressBoundElsewhere(ctx, resourceId, address)) {
+      throw new Error("EMAIL_ACCOUNT_ALREADY_CONNECTED");
     }
-  }, [accounts, state]);
+  }, [ctx, resourceId]);
 
   const onConnected = useCallback(
     async (account: Account) => {
-      const resource = ctx.sdk.resource;
-      if (!resource) throw new Error("This Email Applet has no Resource.");
-      // Another Email Applet holds this address: leave its account alone.
-      if (await addressBoundElsewhere(ctx, resourceId, account.email)) {
-        throw new Error("EMAIL_ACCOUNT_ALREADY_CONNECTED");
-      }
+      const fixed = adding?.fixedAddress ?? null;
       try {
-        const { config, revision } = await resource.getConfigWithRevision<Record<string, unknown>>(resourceId);
-        const address = boundAddress(config);
-        if (address && !sameAddress(address, account.email)) {
-          throw new Error(`EMAIL_ADDRESS_MISMATCH: This Email Applet is for ${address}; you signed in as ${account.email}.`);
+        if (fixed && !sameAddress(fixed, account.email)) {
+          throw new Error(`EMAIL_ADDRESS_MISMATCH: This account is ${fixed}; you signed in as ${account.email}.`);
         }
-        if (!address) {
-          await resource.compareAndSetConfig(resourceId, revision, { emailAddress: account.email });
+        // Another Email Applet lists this address: leave its account alone.
+        if (await addressBoundElsewhere(ctx, resourceId, account.email)) {
+          throw new Error("EMAIL_ACCOUNT_ALREADY_CONNECTED");
         }
+        const next = await addAddress(ctx, resourceId, account.email);
+        setState({ kind: "ready", addresses: next });
       } catch (err) {
-        // The account must not outlive a failed binding.
+        // The account must not outlive a failed listing.
         await useEmailStore.getState().removeAccount(account.id).catch(() => {});
         throw err;
       }
+      await loadAccounts().catch(() => {});
       const { syncMailboxList, startSync, loadMailboxes } = useEmailStore.getState();
-      syncMailboxList(account.id).then(() => {
+      void syncMailboxList(account.id).then(() => {
         startSync(account.id);
         loadMailboxes(account.id);
-      });
-      setState({ kind: "connected", binding: { accountId: account.id, emailAddress: account.email } });
+      }).catch(() => {});
     },
-    [ctx, resourceId],
+    [ctx, resourceId, adding, loadAccounts],
+  );
+
+  const removeFromApplet = useCallback(async (account: Account) => {
+    const ok = await confirm({
+      title: `Remove ${account.email}?`,
+      description: "Its mail is removed from this device. The mailbox on the server is not changed.",
+      confirmLabel: "Remove",
+      variant: "danger",
+      kind: "email.remove-account",
+    });
+    if (!ok) return;
+    const next = await removeAddress(ctx, resourceId, account.email);
+    setState({ kind: "ready", addresses: next });
+    const store = useEmailStore.getState();
+    await store.stopSync(account.id).catch(() => {});
+    await store.removeAccount(account.id).catch((err) => {
+      console.warn("[@rightplace/email] account removal failed:", err);
+    });
+    await loadAccounts().catch(() => {});
+  }, [ctx, resourceId, confirm, loadAccounts]);
+
+  const actions = useMemo<EmailAppletActions>(() => ({
+    openAddEmail: (fixedAddress) => setAdding({ fixedAddress: fixedAddress ?? null }),
+    removeFromApplet,
+    missingAddresses,
+  }), [removeFromApplet, missingAddresses]);
+
+  const modal = (
+    <AddEmailModal
+      open={adding !== null}
+      onClose={() => setAdding(null)}
+      onConnected={onConnected}
+      checkAddress={checkAddress}
+      fixedAddress={adding?.fixedAddress ?? null}
+    />
   );
 
   if (state.kind === "loading") {
@@ -127,44 +161,75 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
       </div>
     );
   }
-  if (state.kind === "unconnected") {
-    const checkAddress = async (address: string) => {
-      if (await addressBoundElsewhere(ctx, resourceId, address)) {
-        throw new Error("EMAIL_ACCOUNT_ALREADY_CONNECTED");
-      }
-    };
-    return (
-      <div className="comp-email-applet comp-email-applet--unconnected flex flex-col h-full">
-        <ConnectWithGuard onConnected={onConnected} checkAddress={checkAddress} emailAddress={state.emailAddress} />
-      </div>
-    );
-  }
-  return <BoundMailPage resourceId={resourceId} binding={state.binding} />;
+  return (
+    <EmailAppletActionsContext.Provider value={actions}>
+      {accountIds.length === 0 ? (
+        <EmailOnboarding missingAddresses={missingAddresses} onAdd={actions.openAddEmail} />
+      ) : (
+        <BoundMailPage resourceId={resourceId} accountIds={accountIds} />
+      )}
+      {modal}
+    </EmailAppletActionsContext.Provider>
+  );
 }
 
-/** Holds off the reconcile while an account exists that is not bound yet. */
-function ConnectWithGuard({
-  onConnected,
-  checkAddress,
-  emailAddress,
+/** First screen of an Email Applet with no account on this device. */
+function EmailOnboarding({
+  missingAddresses,
+  onAdd,
 }: {
-  onConnected: (account: Account) => Promise<void>;
-  checkAddress: (address: string) => Promise<void>;
-  emailAddress: string | null;
+  missingAddresses: string[];
+  onAdd: (fixedAddress?: string | null) => void;
 }) {
-  useEffect(() => {
-    beginConnect();
-    return () => endConnect();
-  }, []);
-  return <ConnectEmailAccount onConnected={onConnected} checkAddress={checkAddress} fixedAddress={emailAddress} />;
+  return (
+    <div className="comp-email-onboarding flex flex-col items-center justify-center h-full px-6 text-center gap-4">
+      <div className="comp-email-onboarding__icon flex items-center justify-center w-14 h-14 rounded-full bg-primary/10 text-primary">
+        <Mail size={26} />
+      </div>
+      <div className="comp-email-onboarding__text flex flex-col gap-1 max-w-[420px]">
+        <h2 className="comp-email-onboarding__title text-lg font-semibold">Add an email account</h2>
+        <p className="comp-email-onboarding__description opacity-70">
+          Connect Gmail or any IMAP account. You can add more accounts to this Applet later.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => onAdd(null)}
+        className="comp-email-onboarding__add flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-primary-foreground font-medium hover:opacity-90"
+      >
+        <Plus size={15} /> Add email
+      </button>
+      {missingAddresses.length > 0 && (
+        <div className="comp-email-onboarding__missing flex flex-col items-center gap-2 pt-2">
+          <span className="comp-email-onboarding__missing-label opacity-70">Listed in this Applet, not connected on this device:</span>
+          {missingAddresses.map((address) => (
+            <button
+              key={address}
+              type="button"
+              onClick={() => onAdd(address)}
+              className="comp-email-onboarding__connect px-3 py-1.5 rounded-md border border-border/60 hover:bg-foreground/5"
+            >
+              Connect {address}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
-function BoundMailPage({ resourceId, binding }: { resourceId: string; binding: Binding }) {
-  const store = useMemo(() => {
+function BoundMailPage({ resourceId, accountIds }: { resourceId: string; accountIds: number[] }) {
+  // One store per Resource; the account list updates it in place.
+  const [store] = useState(() => {
     const s = createStore();
-    s.set(bindSelectionAtom, { resourceId, accountId: binding.accountId });
+    s.set(bindSelectionAtom, { resourceId, accountIds });
     return s;
-  }, [resourceId, binding.accountId]);
+  });
+  const key = accountIds.join(",");
+  useEffect(() => {
+    store.set(setBoundAccountsAtom, accountIds);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, key]);
   return (
     <Provider store={store}>
       <div className="comp-email-applet h-full w-full">

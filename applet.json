@@ -7,7 +7,7 @@
     "commands": []
   },
   "id": "@rightplace/email",
-  "version": "0.2.9",
+  "version": "0.3.0",
   "package": {
     "sdkVersion": "^0.1.0",
     "minHostVersion": "1.0.0-rc.20",
@@ -23,8 +23,8 @@
   "icon": "Mail",
   "color": "#64748b",
   "category": "Core",
-  "description": "One email account per Email Applet: threaded inbox, compose, reply, search. Gmail signs in with the user's own Google client; any IMAP/SMTP account connects with a password.",
-  "agent_instruction": "Compose, send, list, and inspect email for an Email Applet. Each Email Applet (an `email` Resource) holds exactly one email account; call methods for that Resource and they work on its account only (accountId parameters are filled from it). List mailboxes, fetch a message body, send a message, and trigger a sync. Credentials (password / OAuth tokens) stay in the host vault and never reach the agent surface.",
+  "description": "One or more email accounts per Email Applet: threaded inbox, compose, reply, search. Gmail signs in with the user's own Google client; any IMAP/SMTP account connects with a password.",
+  "agent_instruction": "Compose, send, list, and inspect email for an Email Applet. Each Email Applet (an `email` Resource) holds one or more email accounts; call methods for that Resource and they work on its accounts only. List them with `listAccounts`; when the Applet holds one account, accountId parameters are filled from it, otherwise name the accountId (one of the Applet's accounts). List mailboxes, fetch a message body, send a message, and trigger a sync. Credentials (password / OAuth tokens) stay in the host vault and never reach the agent surface.",
   "maturity": "alpha",
   "systemApplet": false,
   "resourceTypes": [
@@ -3600,7 +3600,7 @@
     {
       "id": "inspect-inbox",
       "title": "Inspect the Inbox",
-      "description": "List thread summaries, fetch a message's headers/metadata, or trigger a sync for an Email Applet's one account — read-only inspection keyed by mailboxId / messageId. No mutation.",
+      "description": "List thread summaries, fetch a message's headers/metadata, or trigger a sync for an Email Applet's accounts — read-only inspection keyed by mailboxId / messageId. No mutation.",
       "path": "skills/inspect-inbox.md",
       "requires": [
         {
@@ -3617,7 +3617,7 @@
     {
       "id": "send-via-smtp",
       "title": "Send an Email via SMTP",
-      "description": "Hand a SendEmailInput { to[], subject, bodyText/bodyHtml, ... } to `@rightplace/email.send` for an Email Applet, which delivers from its one account via SMTP (or OAuth2) and appends a copy to the IMAP Sent folder. Returns null. Outward-facing — confirm first.",
+      "description": "Hand a SendEmailInput { to[], subject, bodyText/bodyHtml, ... } to `@rightplace/email.send` for an Email Applet, which delivers from the chosen account (`input.accountId`, filled when the Applet holds one) via SMTP (or OAuth2) and appends a copy to the IMAP Sent folder. Returns null. Outward-facing — confirm first.",
       "path": "skills/send-via-smtp.md",
       "requires": [
         {

@@ -1,0 +1,121 @@
+// The Email Applet's mailbox column as a host sidebar model
+// (`ctx.sdk.workspaces.setSidebar`). Pure: it maps the page's existing state
+// (accounts, mailboxes, selection, collapsed accounts) to the generic model,
+// and parses the ids the host sends back.
+import type { SidebarBlock, SidebarItem, SidebarModel } from "@rightplace/applet-sdk/v2";
+import type { Account, Mailbox } from "../stores/emailStore";
+import { getMailboxDisplayName, getMailboxIconName } from "./mailboxIcons";
+
+export const OVERVIEW_ID = "overview";
+export const TREE_ID = "mail";
+
+export interface BuildEmailSidebarModelInput {
+  accounts: Account[];
+  mailboxes: Record<number, Mailbox[]>;
+  loading: Record<string, boolean>;
+  /** Accounts whose mailbox list is folded. */
+  collapsed: ReadonlySet<number>;
+  selectedMailboxId: number | null;
+  selectedAccountId: number | null;
+  overviewActive: boolean;
+  /** Addresses this Applet lists with no account on this device. */
+  missingAddresses: string[];
+  refreshing: boolean;
+  /** Mailboxes hidden from the list (virtual IMAP namespaces). */
+  isHidden: (mailbox: Mailbox) => boolean;
+}
+
+export const accountItemId = (accountId: number) => `account:${accountId}`;
+export const mailboxItemId = (accountId: number, mailboxId: number) => `mailbox:${accountId}:${mailboxId}`;
+export const missingItemId = (address: string) => `missing:${address}`;
+
+export type EmailSidebarTarget =
+  | { kind: "overview" }
+  | { kind: "account"; accountId: number }
+  | { kind: "mailbox"; accountId: number; mailboxId: number }
+  | { kind: "missing"; address: string }
+  | null;
+
+export function parseItemId(id: string): EmailSidebarTarget {
+  if (id === OVERVIEW_ID) return { kind: "overview" };
+  if (id.startsWith("missing:")) return { kind: "missing", address: id.slice("missing:".length) };
+  const parts = id.split(":");
+  if (parts[0] === "account" && parts.length === 2) {
+    const accountId = Number(parts[1]);
+    return Number.isFinite(accountId) ? { kind: "account", accountId } : null;
+  }
+  if (parts[0] === "mailbox" && parts.length === 3) {
+    const accountId = Number(parts[1]);
+    const mailboxId = Number(parts[2]);
+    return Number.isFinite(accountId) && Number.isFinite(mailboxId) ? { kind: "mailbox", accountId, mailboxId } : null;
+  }
+  return null;
+}
+
+export function buildEmailSidebarModel(input: BuildEmailSidebarModelInput): SidebarModel {
+  const items: SidebarItem[] = [{ id: OVERVIEW_ID, label: "Overview", icon: "BarChart3" }];
+  const loadingIds: string[] = [];
+  for (const account of input.accounts) {
+    const id = accountItemId(account.id);
+    const list = input.mailboxes[account.id];
+    const item: SidebarItem = {
+      id,
+      label: account.displayName || account.email,
+      kind: "group",
+      icon: "Mail",
+      ...(account.authStatus === "expired"
+        ? { badges: [{ icon: "AlertTriangle", tone: "amber" as const, title: "Sign-in expired" }] }
+        : {}),
+    };
+    if (list) {
+      item.children = list.filter((mb) => !input.isHidden(mb)).map((mb): SidebarItem => ({
+        id: mailboxItemId(account.id, mb.id),
+        label: getMailboxDisplayName(mb.name, mb.path),
+        icon: getMailboxIconName(mb.role, mb.name),
+        ...(mb.unseenCount > 0 ? { trailing: String(mb.unseenCount) } : {}),
+      }));
+    } else if (input.loading[`mailboxes_${account.id}`]) {
+      loadingIds.push(id);
+    }
+    items.push(item);
+  }
+  for (const address of input.missingAddresses) {
+    items.push({
+      id: missingItemId(address),
+      label: address,
+      icon: "Mail",
+      muted: true,
+      badges: [{ text: "Not connected", tone: "muted", title: "Not connected on this device. Click to connect." }],
+    });
+  }
+
+  const selected = input.overviewActive
+    ? [OVERVIEW_ID]
+    : input.selectedMailboxId != null && input.selectedAccountId != null
+      ? [mailboxItemId(input.selectedAccountId, input.selectedMailboxId)]
+      : [];
+
+  const body: SidebarBlock[] = [{
+    type: "tree",
+    id: TREE_ID,
+    items,
+    selected,
+    expanded: input.accounts.filter((a) => !input.collapsed.has(a.id)).map((a) => accountItemId(a.id)),
+    loading: loadingIds,
+    multiSelect: false,
+    draggable: false,
+    flyout: false,
+  }];
+
+  return {
+    title: "Mailboxes",
+    icon: "Mail",
+    toolbar: {
+      items: [
+        { type: "button", id: "addAccount", icon: "Plus", label: "Add email account" },
+        { type: "button", id: "refresh", icon: "RefreshCw", label: "Refresh", disabled: input.refreshing },
+      ],
+    },
+    body,
+  };
+}

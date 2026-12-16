@@ -104,7 +104,7 @@ fn a_cursor_from_list_reads_back() {
     assert_eq!(seen.borrow()[0], json!([3, "2026-05-01", "2026-05-01", 9, 2]));
 }
 
-// ── One account per Email Applet (scope.rs) ────────────────────────────────
+// ── Accounts of an Email Applet (scope.rs) ────────────────────────────────
 
 /// Run `verb` for an Email Resource, answering host ops from `reply`; returns
 /// the outcome and every op seen.
@@ -125,13 +125,15 @@ fn sql_of(call: &Value) -> String {
     call["params"]["sql"].as_str().unwrap_or_default().to_owned()
 }
 
+fn is_account_lookup(params: &Value) -> bool {
+    params["sql"].as_str().unwrap_or("").contains("FROM account WHERE lower(email) IN")
+}
+
 #[test]
-fn a_bound_call_uses_the_resource_account_not_the_callers() {
-    let (out, calls) = run_bound("listMailboxes", json!({ "accountId": 99 }), |op, params| match op {
-        "resource.getConfig" => Ok(json!({ "emailAddress": "me@example.com" })),
-        "mail.dbQuery" if params["sql"].as_str().unwrap_or("").contains("FROM account WHERE lower(email)") => {
-            Ok(json!({ "rows": [{ "id": 7 }] }))
-        }
+fn a_bound_call_with_one_account_fills_it_in() {
+    let (out, calls) = run_bound("listMailboxes", json!({}), |op, params| match op {
+        "resource.getConfig" => Ok(json!({ "emailAddresses": ["me@example.com"] })),
+        "mail.dbQuery" if is_account_lookup(params) => Ok(json!({ "rows": [{ "id": 7 }] })),
         _ => Ok(json!({ "rows": [] })),
     });
     assert_eq!(out.unwrap(), json!([]));
@@ -141,9 +143,40 @@ fn a_bound_call_uses_the_resource_account_not_the_callers() {
 }
 
 #[test]
+fn a_bound_call_takes_the_named_account_of_the_applet() {
+    let (out, calls) = run_bound("listMailboxes", json!({ "accountId": 8 }), |op, params| match op {
+        "resource.getConfig" => Ok(json!({ "emailAddresses": ["me@example.com", "work@example.com"] })),
+        "mail.dbQuery" if is_account_lookup(params) => Ok(json!({ "rows": [{ "id": 7 }, { "id": 8 }] })),
+        _ => Ok(json!({ "rows": [] })),
+    });
+    assert_eq!(out.unwrap(), json!([]));
+    assert_eq!(calls.last().unwrap()["params"]["params"], json!([8]));
+}
+
+#[test]
+fn a_bound_call_refuses_an_account_of_another_applet() {
+    let (out, _) = run_bound("listMailboxes", json!({ "accountId": 99 }), |op, params| match op {
+        "resource.getConfig" => Ok(json!({ "emailAddresses": ["me@example.com"] })),
+        "mail.dbQuery" if is_account_lookup(params) => Ok(json!({ "rows": [{ "id": 7 }] })),
+        _ => Ok(json!({ "rows": [] })),
+    });
+    assert_eq!(out.unwrap_err().code.as_deref(), Some(scope::NOT_IN_ACCOUNT));
+}
+
+#[test]
+fn a_bound_call_with_several_accounts_must_name_one() {
+    let (out, _) = run_bound("listMailboxes", json!({}), |op, params| match op {
+        "resource.getConfig" => Ok(json!({ "emailAddresses": ["me@example.com", "work@example.com"] })),
+        "mail.dbQuery" if is_account_lookup(params) => Ok(json!({ "rows": [{ "id": 7 }, { "id": 8 }] })),
+        _ => Ok(json!({ "rows": [] })),
+    });
+    assert_eq!(out.unwrap_err().code.as_deref(), Some(scope::ACCOUNT_REQUIRED));
+}
+
+#[test]
 fn a_bound_call_without_a_local_account_is_not_connected() {
     let (out, _) = run_bound("listMailboxes", json!({}), |op, _| match op {
-        "resource.getConfig" => Ok(json!({ "emailAddress": "me@example.com" })),
+        "resource.getConfig" => Ok(json!({ "emailAddresses": ["me@example.com"] })),
         _ => Ok(json!({ "rows": [] })),
     });
     assert_eq!(out.unwrap_err().code.as_deref(), Some(scope::NOT_CONNECTED));
@@ -156,12 +189,38 @@ fn a_bound_call_without_a_local_account_is_not_connected() {
 }
 
 #[test]
+fn an_applet_without_accounts_can_connect_one() {
+    let (out, calls) = run_bound("addAccount", json!({ "email": "new@example.com" }), |op, _| match op {
+        "resource.getConfig" => Ok(json!({})),
+        _ => Ok(json!({ "id": 3 })),
+    });
+    assert!(out.is_ok());
+    assert_eq!(calls.last().unwrap()["op"], "mail.addAccount");
+}
+
+#[test]
+fn remove_account_takes_an_own_or_unlisted_account_only() {
+    let reply = |listed: bool| move |op: &str, params: &Value| match op {
+        "resource.getConfig" => Ok(json!({ "emailAddresses": ["me@example.com"] })),
+        "mail.dbQuery" if is_account_lookup(params) => Ok(json!({ "rows": [{ "id": 7 }] })),
+        "mail.dbQuery" => Ok(json!({ "rows": [{ "email": "other@example.com" }] })),
+        "resources.listByType" => Ok(json!([{ "id": "res-2" }])),
+        "resources.get" => Ok(json!({ "configJson": if listed { r#"{"emailAddresses":["other@example.com"]}"# } else { "{}" } })),
+        _ => Ok(json!(null)),
+    };
+    let (out, _) = run_bound("removeAccount", json!({ "accountId": 7 }), reply(true));
+    assert!(out.is_ok());
+    let (out, _) = run_bound("removeAccount", json!({ "accountId": 9 }), reply(false));
+    assert!(out.is_ok());
+    let (out, _) = run_bound("removeAccount", json!({ "accountId": 9 }), reply(true));
+    assert_eq!(out.unwrap_err().code.as_deref(), Some(scope::NOT_IN_ACCOUNT));
+}
+
+#[test]
 fn a_bound_call_refuses_ids_of_another_account() {
     let (out, calls) = run_bound("list", json!({ "mailboxId": 3 }), |op, params| match op {
-        "resource.getConfig" => Ok(json!({ "emailAddress": "me@example.com" })),
-        "mail.dbQuery" if params["sql"].as_str().unwrap_or("").contains("FROM account WHERE lower(email)") => {
-            Ok(json!({ "rows": [{ "id": 7 }] }))
-        }
+        "resource.getConfig" => Ok(json!({ "emailAddresses": ["me@example.com"] })),
+        "mail.dbQuery" if is_account_lookup(params) => Ok(json!({ "rows": [{ "id": 7 }] })),
         "mail.dbQuery" if params["sql"].as_str().unwrap_or("").contains("COUNT(*) AS n FROM mailbox") => {
             Ok(json!({ "rows": [{ "n": 0 }] }))
         }

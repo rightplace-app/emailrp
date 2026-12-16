@@ -11,8 +11,9 @@ Hand a fully-assembled draft to `@rightplace/email.send`, which delivers via the
 ## Pre-reqs
 
 - A draft assembled by `compose-email` (the exact `input` shape below).
-- The Email Applet (an `email` Resource) to send FROM. Each Email Applet holds
-  exactly one account and `send` uses it; `accountId` is not needed.
+- The Email Applet (an `email` Resource) to send FROM, and with several
+  accounts in it the `input.accountId` to send from (`listAccounts`). With one
+  account `accountId` is not needed.
 
 `@rightplace/email.send` is `defaultEnabled: false` and `safety:write` — it is
 outward-facing and irreversible. ALWAYS confirm before calling.
@@ -101,6 +102,6 @@ The method rejects with a string error. Common causes:
 ## Constraints
 
 - The credential is read server-side from the host vault; this skill never sees plaintext secrets.
-- One Email Applet holds one account; call `send` for the Email Applet that should send.
+- Call `send` for the Email Applet that should send; name `input.accountId` when it holds several accounts.
 - Bouncing recipients are NOT auto-removed from the addressbook.
 - Activity logging fires inside the host command; no caller-side logging needed.

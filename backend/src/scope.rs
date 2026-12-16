@@ -1,12 +1,14 @@
-//! One account per Email Applet (rightplace-project
-//! docs/design/features/email/one-account-per-applet-design.md 3.6).
+//! Accounts of an Email Applet (owner, 2026-12-16: one Email Applet holds
+//! several email accounts).
 //!
-//! A call made for an Email Resource works on that Resource's account only:
-//! the account is the one whose address the Resource's config names
-//! (`emailAddress`), every `accountId` the caller gave is replaced by it, and
-//! every mailbox, message, thread, tag or draft id the call names must belong
-//! to it. A call without a Resource (the Email Applet's own page through the
-//! trusted host bridge) passes as given and must name its account.
+//! A call made for an Email Resource works on that Resource's accounts only:
+//! the accounts whose addresses the Resource's config lists
+//! (`emailAddresses`). An `accountId` the caller gives must be one of them;
+//! when the caller gives none and the Applet has exactly one account, that one
+//! is filled in. Every mailbox, message, thread, tag or draft id the call names
+//! must belong to the chosen account (or, with none chosen, to one of the
+//! Applet's accounts). A call without a Resource passes as given and must name
+//! its account.
 
 use crate::db;
 use rp_applet_guest::{Ctx, MethodError};
@@ -14,6 +16,10 @@ use serde_json::{json, Value};
 
 /// Verbs that never touch one account's mail.
 const UNSCOPED: &[&str] = &["extractKnowledge", "health", "getResourceContext", "listViews"];
+
+/// Verbs that connect a new account. They run before the account is listed in
+/// the Resource's config, so they pass with no account check.
+const SETUP: &[&str] = &["addAccount", "connectGoogle", "testConnection", "testConnectionRaw", "connProfiles", "startServices"];
 
 /// `(params key, table)` of ids that must belong to the account, looked up in
 /// `params` and in `params.input`.
@@ -36,44 +42,116 @@ fn resource_bound(ctx: &Ctx) -> bool {
     ctx.resource_id.as_deref().is_some_and(|id| !id.is_empty())
 }
 
-/// The account id of the calling Resource, or `None` for a call without one.
-pub fn bound_account(ctx: &Ctx) -> Result<Option<i64>, MethodError> {
+/// The addresses a Resource config lists, trimmed and lower-cased.
+pub fn config_addresses(config: &Value) -> Vec<String> {
+    let mut out: Vec<String> = config
+        .get("emailAddresses")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(Value::as_str)
+                .map(|a| a.trim().to_lowercase())
+                .filter(|a| !a.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// The local account ids of the calling Resource (possibly empty), or `None`
+/// for a call without one.
+pub fn bound_accounts(ctx: &Ctx) -> Result<Option<Vec<i64>>, MethodError> {
     if !resource_bound(ctx) {
         return Ok(None);
     }
     let config = ctx.op("resource.getConfig", json!({}))?;
-    let address = config
-        .get("emailAddress")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|a| !a.is_empty())
-        .ok_or_else(|| MethodError::coded(NOT_CONNECTED, "This Email Applet has no email account connected."))?;
-    let rows = db::query(ctx, "SELECT id FROM account WHERE lower(email) = lower(?)", vec![json!(address)])?;
-    let id = rows
-        .first()
-        .and_then(|r| r.get("id"))
-        .and_then(Value::as_i64)
-        .ok_or_else(|| {
-            MethodError::coded(NOT_CONNECTED, format!("{address} is not connected on this device. Open the Email Applet to connect it."))
-        })?;
-    Ok(Some(id))
+    let addresses = config_addresses(&config);
+    if addresses.is_empty() {
+        return Ok(Some(Vec::new()));
+    }
+    let marks = vec!["?"; addresses.len()].join(",");
+    let sql = format!("SELECT id FROM account WHERE lower(email) IN ({marks}) ORDER BY id");
+    let rows = db::query(ctx, &sql, addresses.iter().map(|a| json!(a)).collect())?;
+    Ok(Some(rows.iter().filter_map(|r| r.get("id").and_then(Value::as_i64)).collect()))
 }
 
-/// Apply the Resource's account to `params` of `verb` (see the module text).
+/// Apply the Resource's accounts to `params` of `verb` (see the module text).
 pub fn scope(ctx: &Ctx, verb: &str, params: Value) -> Result<Value, MethodError> {
     if UNSCOPED.contains(&verb) {
         return Ok(params);
     }
-    let Some(account) = bound_account(ctx)? else {
+    let Some(accounts) = bound_accounts(ctx)? else {
         return require_account(verb, params);
     };
+    if SETUP.contains(&verb) {
+        return Ok(params);
+    }
+    let given = given_account(&params);
+    if verb == "removeAccount" {
+        // The page removes one of its own accounts, or an account no Email
+        // Applet lists (a failed connect, or the reconcile).
+        if let Some(id) = given {
+            if accounts.contains(&id) || !listed_anywhere(ctx, id)? {
+                return Ok(params);
+            }
+        }
+        return Err(MethodError::coded(NOT_IN_ACCOUNT, "This account does not belong to this Email Applet."));
+    }
+    if accounts.is_empty() {
+        return Err(MethodError::coded(NOT_CONNECTED, "This Email Applet has no email account connected on this device."));
+    }
+    let chosen = match given {
+        Some(id) if accounts.contains(&id) => Some(id),
+        Some(_) => return Err(MethodError::coded(NOT_IN_ACCOUNT, "accountId does not belong to this Email Applet.")),
+        None if accounts.len() == 1 => Some(accounts[0]),
+        None => None,
+    };
     let mut params = params;
-    set_account(verb, &mut params, account);
-    check_owned(ctx, &params, account)?;
+    let (top, input) = declares_account(verb);
+    match chosen {
+        Some(account) => set_account(&mut params, top, input, account),
+        None if top || input => {
+            return Err(MethodError::coded(ACCOUNT_REQUIRED, "This Email Applet has several accounts; name the accountId."));
+        }
+        None => {}
+    }
+    let owners: Vec<i64> = chosen.map(|a| vec![a]).unwrap_or(accounts);
+    check_owned(ctx, &params, &owners)?;
     if let Some(input) = params.get("input").cloned() {
-        check_owned(ctx, &input, account)?;
+        check_owned(ctx, &input, &owners)?;
     }
     Ok(params)
+}
+
+/// The `accountId` the caller gave, at `params` or `params.input`.
+fn given_account(params: &Value) -> Option<i64> {
+    params
+        .get("accountId")
+        .and_then(Value::as_i64)
+        .or_else(|| params.get("input").and_then(|i| i.get("accountId")).and_then(Value::as_i64))
+}
+
+/// Does any Email Resource list the address of account `id`?
+fn listed_anywhere(ctx: &Ctx, id: i64) -> Result<bool, MethodError> {
+    let rows = db::query(ctx, "SELECT email FROM account WHERE id = ?", vec![json!(id)])?;
+    let Some(address) = rows.first().and_then(|r| r.get("email")).and_then(Value::as_str).map(|a| a.trim().to_lowercase()) else {
+        return Ok(false);
+    };
+    let list = ctx.op("resources.listByType", json!({ "resourceType": "email" }))?;
+    for item in list.as_array().cloned().unwrap_or_default() {
+        let row = ctx.op("resources.get", json!({ "id": item.get("id").cloned().unwrap_or(Value::Null) }))?;
+        let config: Value = row
+            .get("configJson")
+            .and_then(Value::as_str)
+            .and_then(|c| serde_json::from_str(c).ok())
+            .unwrap_or(Value::Null);
+        if config_addresses(&config).contains(&address) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Does the schema of `verb` declare `accountId` at `params` or `params.input`?
@@ -83,8 +161,7 @@ fn declares_account(verb: &str) -> (bool, bool) {
     (props.get("accountId").is_some(), props["input"]["properties"].get("accountId").is_some())
 }
 
-fn set_account(verb: &str, params: &mut Value, account: i64) {
-    let (top, input) = declares_account(verb);
+fn set_account(params: &mut Value, top: bool, input: bool, account: i64) {
     if top {
         if let Some(obj) = params.as_object_mut() {
             obj.insert("accountId".into(), json!(account));
@@ -123,15 +200,16 @@ fn ids_at(params: &Value, key: &str) -> Vec<Value> {
     }
 }
 
-fn check_owned(ctx: &Ctx, params: &Value, account: i64) -> Result<(), MethodError> {
+fn check_owned(ctx: &Ctx, params: &Value, accounts: &[i64]) -> Result<(), MethodError> {
     for (key, table) in OWNED_IDS {
         let ids = ids_at(params, key);
         if ids.is_empty() {
             continue;
         }
+        let account_marks = vec!["?"; accounts.len()].join(",");
         let marks = vec!["?"; ids.len()].join(",");
-        let sql = format!("SELECT COUNT(*) AS n FROM {table} WHERE account_id = ? AND id IN ({marks})");
-        let mut args = vec![json!(account)];
+        let sql = format!("SELECT COUNT(*) AS n FROM {table} WHERE account_id IN ({account_marks}) AND id IN ({marks})");
+        let mut args: Vec<Value> = accounts.iter().map(|a| json!(a)).collect();
         args.extend(ids.iter().cloned());
         let rows = db::query(ctx, &sql, args)?;
         let found = rows.first().and_then(|r| r.get("n")).and_then(Value::as_u64).unwrap_or(0);
@@ -142,7 +220,7 @@ fn check_owned(ctx: &Ctx, params: &Value, account: i64) -> Result<(), MethodErro
             seen.len() as u64
         };
         if found != distinct {
-            return Err(MethodError::coded(NOT_IN_ACCOUNT, format!("{key} does not belong to this Email Applet's account.")));
+            return Err(MethodError::coded(NOT_IN_ACCOUNT, format!("{key} does not belong to this Email Applet's accounts.")));
         }
     }
     Ok(())

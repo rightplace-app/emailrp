@@ -3,7 +3,7 @@ import { uiStore } from "../../settings/desktopPreferences";
 
 // ── Selection Persistence ─────────────────────────────────────────
 
-// One Email Applet holds one account. Every mounted Applet has its own jotai
+// One Email Applet holds several accounts. Every mounted Applet has its own jotai
 // store (see ../EmailAppletRoot.tsx); its selection is persisted under a key
 // of its own Resource, which `selectionKeyAtom` carries.
 const LAST_SELECTION_KEY = "rp:email:lastSelection";
@@ -81,20 +81,40 @@ export const selectedThreadIdAtom = atom(
   }
 );
 
+/** Account ids of this Email Applet that are connected on this device. */
+export const boundAccountIdsAtom = atom<number[]>([]);
+
 /**
- * Bind this mount's store to one Resource and its account: set the
- * persistence key, then restore the saved mailbox and thread of that Resource
- * (writes the base atoms directly, so restoring does not re-persist).
+ * Bind this mount's store to one Resource and its accounts: set the
+ * persistence key, then restore the saved account, mailbox and thread of that
+ * Resource (writes the base atoms directly, so restoring does not re-persist).
+ * A saved account the Applet no longer holds falls back to its first account.
  */
 export const bindSelectionAtom = atom(
   null,
-  (_get, set, binding: { resourceId: string; accountId: number }) => {
+  (_get, set, binding: { resourceId: string; accountIds: number[] }) => {
     const key = `${LAST_SELECTION_KEY}:${binding.resourceId}`;
     set(selectionKeyAtom, key);
+    set(boundAccountIdsAtom, binding.accountIds);
     const last = readLastSelection(key);
-    set(_selectedAccountIdBase, binding.accountId);
-    set(_selectedMailboxIdBase, last.accountId === binding.accountId ? last.mailboxId : null);
-    set(_selectedThreadIdBase, last.accountId === binding.accountId ? last.threadId : null);
+    const kept = last.accountId != null && binding.accountIds.includes(last.accountId);
+    set(_selectedAccountIdBase, kept ? last.accountId : binding.accountIds[0] ?? null);
+    set(_selectedMailboxIdBase, kept ? last.mailboxId : null);
+    set(_selectedThreadIdBase, kept ? last.threadId : null);
+  }
+);
+
+/** Update the accounts of a bound store; keeps the selection while its account stays. */
+export const setBoundAccountsAtom = atom(
+  null,
+  (get, set, accountIds: number[]) => {
+    set(boundAccountIdsAtom, accountIds);
+    const selected = get(_selectedAccountIdBase);
+    if (selected == null || !accountIds.includes(selected)) {
+      set(_selectedAccountIdBase, accountIds[0] ?? null);
+      set(_selectedMailboxIdBase, null);
+      set(_selectedThreadIdBase, null);
+    }
   }
 );
 

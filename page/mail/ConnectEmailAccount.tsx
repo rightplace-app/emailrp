@@ -1,13 +1,13 @@
-// Connect form of an Email Applet (one-account-per-applet design 3.3). Used
-// in the Add view (a new Email Applet) and in the page of an Email Applet that
-// has no account on this device. Copied from
-// `../settings/AddEmailAccountModal.tsx` (2026-12-11) and edited.
+// Connect form of an Email Applet. Used as the details step of the Add email
+// modal (AddEmailModal.tsx), which picks the method in its first step and
+// passes it as `method`. Copied from `../settings/AddEmailAccountModal.tsx`
+// (2026-12-11) and edited.
 //
-// Owner, 2026-12-12: three tabs. Gmail app password first and recommended,
-// with Google's App passwords page and the steps at the top; the user's own
-// Google client (client ID and secret) as an option; custom IMAP last. No
-// separate Sign in with Google button. The result goes to `onConnected`,
-// which binds it to the Applet.
+// Owner, 2026-12-12: Gmail app password first and recommended, with Google's
+// App passwords page and the steps at the top; the user's own Google client
+// (client ID and secret) as an option; custom IMAP last. Owner, 2026-12-16:
+// the method is chosen in its own step. The result goes to `onConnected`,
+// which lists it in the Applet.
 import { useState } from "react";
 import { invoke, emailCtx } from "./lib/host";
 import { Loader2, CheckCircle2, XCircle, PlugZap, Info, ExternalLink } from "lucide-react";
@@ -23,15 +23,17 @@ interface ConnectEmailAccountProps {
   fixedAddress?: string | null;
   /** Throws when the address may not be connected here (bound to another Email Applet). */
   checkAddress?: (address: string) => Promise<void>;
-  /** `add`: inside the Add modal (no page title, no centering). */
-  variant?: "page" | "add";
+  /** `add` / `modal`: inside a modal (no page title, no centering). */
+  variant?: "page" | "add" | "modal";
+  /** The connection method chosen in an earlier step; hides the method switch. */
+  method?: Method;
   /** Shown under the email address (the Add view's name field). */
   afterEmail?: React.ReactNode;
   /** Told every change of the email address. */
   onEmailChange?: (email: string) => void;
 }
 
-type Method = "gmail" | "google-client" | "custom";
+export type Method = "gmail" | "google-client" | "custom";
 
 /** Google's page where a user with 2-Step Verification creates an app password.
  *  It takes no parameter for the app name (checked 2026-12-12), so the steps say what to type. */
@@ -58,9 +60,10 @@ export default function ConnectEmailAccount({
   variant = "page",
   afterEmail,
   onEmailChange,
+  method: chosenMethod,
 }: ConnectEmailAccountProps) {
   const addAccount = useEmailStore((s) => s.addAccount);
-  const [method, setMethod] = useState<Method>("gmail");
+  const [method, setMethod] = useState<Method>(chosenMethod ?? "gmail");
 
   const [email, setEmail] = useState(fixedAddress ?? "");
   const [displayName, setDisplayName] = useState("");
@@ -235,7 +238,7 @@ export default function ConnectEmailAccount({
         {emailField}
         {afterEmail}
 
-        <SegmentedToggle<Method>
+        {!chosenMethod && <SegmentedToggle<Method>
           className="comp-email-connect__methods"
           full
           value={method}
@@ -253,7 +256,7 @@ export default function ConnectEmailAccount({
             { value: "google-client", label: "Google client ID" },
             { value: "custom", label: "Custom IMAP" },
           ]}
-        />
+        />}
 
         {method === "gmail" && (
           <form className="comp-add-email-modal__form comp-email-connect__gmail flex flex-col gap-3" onSubmit={handlePasswordSubmit}>

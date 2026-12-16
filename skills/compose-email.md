@@ -13,10 +13,12 @@ Assemble a `SendEmailInput` payload — account / to / cc / bcc / subject / body
 ### Resolve the sending account
 
 1. **Pick the Email Applet** — each Email Applet (an `email` Resource) holds
-   exactly one email account, and calls made for it send FROM that account.
+   one or more email accounts, and calls made for it send FROM one of them.
    List the user's Email Applets (Resources of type `email`) and, when more
-   than one exists, confirm with the user which one to send from. You do not
-   set `accountId` or a `from` field: the Applet's account is used.
+   than one exists, confirm with the user which one to send from. When the
+   Applet holds one account, leave `accountId` out and it is used; when it
+   holds several (`listAccounts`), set `input.accountId` to the one the user
+   chose. Never set a `from` field.
 
 ### Assemble the payload
 
@@ -59,5 +61,5 @@ the draft first.
 ## Constraints
 
 - This skill must NOT touch credentials. The host vault holds the SMTP password / OAuth token — `@rightplace/email.send` reads it server-side.
-- Call `send` for the Email Applet (Resource) whose account sends; one Email Applet holds one account.
+- Call `send` for the Email Applet (Resource) whose account sends; name `input.accountId` when it holds several accounts.
 - Don't mutate the parent message — replies always create a new send, never overwrite the original.
