@@ -7,7 +7,7 @@
     "commands": []
   },
   "id": "@rightplace/email",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "package": {
     "sdkVersion": "^0.1.0",
     "minHostVersion": "1.0.0-rc.20",
@@ -52,7 +52,8 @@
     "lifecycle:resources",
     "resource:config:write",
     "applet:state",
-    "media:read"
+    "media:read",
+    "external:open"
   ],
   "providers": [
     {
