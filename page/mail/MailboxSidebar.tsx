@@ -64,11 +64,19 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
     }
   }, [accounts.length]);
 
-  // Load each account's mailboxes
+  // Load each account's mailboxes; an account with none on this device fetches
+  // its list from the server (a failure shows in the footer).
   useEffect(() => {
     for (const a of accounts) {
       if (!mailboxes[a.id]) {
-        loadMailboxes(a.id).catch(() => {});
+        loadMailboxes(a.id)
+          .then(() => {
+            const list = useEmailStore.getState().mailboxes[a.id];
+            if (!list || list.length === 0) {
+              return syncMailboxList(a.id).then(() => startSync(a.id));
+            }
+          })
+          .catch(() => {});
       }
     }
   }, [accounts]);

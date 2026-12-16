@@ -4,7 +4,7 @@
 // no global /messages route, no RightPlace sign-in gate, no account list;
 // Settings and Agent are the host's Resource tabs; compose opens in the page.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { useResize, ResizeHandle } from "@rightplace/ui";
 import { Pencil, AlertTriangle, Loader2 } from "lucide-react";
@@ -28,6 +28,7 @@ import ComposePane from "./ComposePane";
 import MailboxSidebar, { MAILBOX_COLUMN_WIDTH } from "./MailboxSidebar";
 import { useOpenCompose } from "./hooks/useOpenCompose";
 import { useMailPatches } from "./hooks/useMailPatches";
+import { useEmailSyncFooter } from "./hooks/useEmailSyncFooter";
 
 export default function MessagesPage() {
   const openCompose = useOpenCompose();
@@ -41,6 +42,13 @@ export default function MessagesPage() {
   const mailboxColumnWidth = hostSidebar ? 0 : MAILBOX_COLUMN_WIDTH;
 
   useEmailSyncActivity(true);
+  const boundIds = useAtomValue(boundAccountIdsAtom);
+  const allAccounts = useEmailStore((s) => s.accounts);
+  const footerAccounts = useMemo(
+    () => boundIds.map((id) => allAccounts.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a),
+    [boundIds, allAccounts],
+  );
+  useEmailSyncFooter(footerAccounts);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {

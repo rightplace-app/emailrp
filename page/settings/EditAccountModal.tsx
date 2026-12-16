@@ -146,6 +146,12 @@ export function EditAccountModal({
       await invoke("email_update_account", { accountId: account.id, input });
       await loadAccounts();
       onClose();
+      // New sign-in details: fetch the mailbox list again and resume syncing
+      // (a failure shows in the footer).
+      if (isPasswordAuth) {
+        const { syncMailboxList, startSync } = useEmailStore.getState();
+        void syncMailboxList(account.id).then(() => startSync(account.id)).catch(() => {});
+      }
     } catch (err: any) {
       setError(err?.toString() || "Failed to update account");
     } finally {

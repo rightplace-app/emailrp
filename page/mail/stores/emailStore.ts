@@ -231,6 +231,8 @@ interface EmailStore {
   threadErrors: Record<number, string | undefined>;
   threadCacheGeneration: number;
   loading: Record<string, boolean>;
+  /** Last failure of fetching an account's mailbox list, by account id (cleared on success). */
+  syncErrors: Record<number, string>;
 
   // Database
   openDb: (dbKey: string) => Promise<void>;
@@ -351,6 +353,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
   threadErrors: {},
   threadCacheGeneration: 0,
   loading: {},
+  syncErrors: {},
   categoryFilter: "all",
 
   // ── Database ─────────────────────────────────────────────────────
@@ -490,7 +493,14 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     get()._setLoading(`sync_mailboxes_${accountId}`, true);
     try {
       const list = await invoke<Mailbox[]>("email_sync_mailbox_list", { accountId });
-      set((s) => ({ mailboxes: { ...s.mailboxes, [accountId]: list } }));
+      set((s) => {
+        const { [accountId]: _cleared, ...syncErrors } = s.syncErrors;
+        return { mailboxes: { ...s.mailboxes, [accountId]: list }, syncErrors };
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      set((s) => ({ syncErrors: { ...s.syncErrors, [accountId]: message } }));
+      throw err;
     } finally {
       get()._setLoading(`sync_mailboxes_${accountId}`, false);
     }

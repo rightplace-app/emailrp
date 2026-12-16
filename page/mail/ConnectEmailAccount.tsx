@@ -132,6 +132,19 @@ export default function ConnectEmailAccount({
         password: gmail ? password.replace(/\s+/g, "") : password,
       };
       await checkAddress?.(input.email);
+      // Gmail: sign in once before saving, so a password Google refuses is never
+      // kept (the custom form tests with its own Test connection button).
+      if (gmail) {
+        const test = await invoke<NonNullable<typeof testResult>>("email_test_connection_raw", {
+          imapHost: GMAIL.imapHost,
+          imapPort: GMAIL.imapPort,
+          imapSecurity: "tls",
+          username: input.username,
+          password: input.password,
+        });
+        const failed = test?.steps?.find((step) => !step.ok);
+        if (!test?.ok) throw new Error(failed?.error || "Gmail did not accept this sign-in.");
+      }
       const account = await addAccount(input);
       await onConnected(account);
     } catch (err: any) {
