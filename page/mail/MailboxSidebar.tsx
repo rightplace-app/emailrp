@@ -236,7 +236,13 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
         const before = action.beforeId ? parseItemId(action.beforeId) : null;
         if (targets.every((t) => t?.kind === "account")) {
           const ids = targets.map((t) => (t as { accountId: number }).accountId);
-          reorderAccounts(ids, before?.kind === "account" ? before.accountId : null);
+          // Errors and Overview sit above the accounts, a missing address below them.
+          const beforeAccount = before?.kind === "account"
+            ? before.accountId
+            : before?.kind === "overview" || before?.kind === "errors"
+              ? accounts[0]?.id ?? null
+              : null;
+          reorderAccounts(ids, beforeAccount);
         } else if (targets.every((t) => t?.kind === "mailbox")) {
           const first = targets[0] as { accountId: number };
           const ids = targets
