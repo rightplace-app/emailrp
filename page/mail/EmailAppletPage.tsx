@@ -7,11 +7,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { useResize, ResizeHandle } from "@rightplace/ui";
-import { Pencil, AlertTriangle, Loader2 } from "lucide-react";
+import { Pencil, AlertTriangle, Loader2, ArrowLeft } from "lucide-react";
 import { useEmailStore } from "./stores/emailStore";
 
 import {
   selectedAccountIdAtom,
+  selectedThreadIdAtom,
   boundAccountIdsAtom,
   emailOverviewActiveAtom,
   emailErrorsActiveAtom,
@@ -31,6 +32,9 @@ import { useOpenCompose } from "./hooks/useOpenCompose";
 import { useMailPatches } from "./hooks/useMailPatches";
 import { useEmailSyncState, useAccountErrors } from "./hooks/useEmailSyncFooter";
 import EmailErrorsPanel from "./EmailErrorsPanel";
+
+/** Space the message body needs beside the list before the page goes narrow. */
+const NARROW_READING_MIN = 380;
 
 export default function MessagesPage() {
   const openCompose = useOpenCompose();
@@ -68,6 +72,33 @@ export default function MessagesPage() {
     onResizeEnd: setEmailListWidth,
   });
 
+  // Narrow page (owner, 2026-12-16, like RSS): one panel at a time. The list
+  // fills the page; opening a message shows its body with Back above it.
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const [narrow, setNarrow] = useState(false);
+  const [readingOpen, setReadingOpen] = useState(false);
+  const selectedThreadId = useAtomValue(selectedThreadIdAtom);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const check = () => {
+      const width = el.offsetWidth;
+      // A hidden tab has no layout; keep its mode until it is shown again.
+      if (width > 0) setNarrow(width < mailboxColumnWidth + listWidth + NARROW_READING_MIN);
+    };
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [mailboxColumnWidth, listWidth]);
+  // A message picked in the list opens it; a cleared selection returns to the list.
+  const lastThreadRef = useRef(selectedThreadId);
+  useEffect(() => {
+    if (selectedThreadId === lastThreadRef.current) return;
+    lastThreadRef.current = selectedThreadId;
+    setReadingOpen(selectedThreadId != null);
+  }, [selectedThreadId]);
+
   async function handleCompose() {
     if (!selectedAccountId) return;
     await openCompose({
@@ -96,12 +127,56 @@ export default function MessagesPage() {
     >
       <EmailShortcuts context="global" handlers={globalHandlers} enabled={true} />
       <EmailAuthExpiryRibbon />
-      <div className="page-messages__body relative flex flex-1 min-w-0 min-h-0">
+      <div ref={bodyRef} className="page-messages__body relative flex flex-1 min-w-0 min-h-0">
       <MailboxSidebar onHostSidebar={setHostSidebar} />
       {errorsActive ? (
         <EmailErrorsPanel accounts={footerAccounts} errors={accountErrors} />
       ) : overviewActive ? (
         <EmailOverviewPanel />
+      ) : narrow ? (
+        <>
+          {readingOpen && selectedThreadId != null ? (
+            <div className="page-messages__narrow-reading flex flex-col flex-1 min-w-0">
+              <div
+                className="page-messages__narrow-reading-header flex items-center px-2 shrink-0 border-b-[0.5px] border-border"
+                style={{ height: "var(--toolbar-height)" }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setReadingOpen(false)}
+                  className="page-messages__narrow-back flex h-6 items-center gap-1 rounded pl-1.5 pr-2 opacity-80 hover:opacity-100 hover:bg-foreground/[0.06]"
+                  title="Back to list"
+                >
+                  <ArrowLeft size={14} />
+                  <span>Back</span>
+                </button>
+              </div>
+              <div className="page-messages__narrow-viewer flex-1 min-h-0 min-w-0">
+                <EmailMessageViewer />
+              </div>
+            </div>
+          ) : (
+            <>
+              <div
+                className="page-messages__narrow-list flex-1 min-w-0"
+                onClick={(e) => {
+                  // A click on a message row opens it, also the one already selected.
+                  const row = (e.target as HTMLElement).closest("[data-rp-type='email.thread'], [data-rp-type='email.message']");
+                  if (row && !(e.metaKey || e.ctrlKey || e.shiftKey)) requestAnimationFrame(() => setReadingOpen(true));
+                }}
+              >
+                <EmailMessageList />
+              </div>
+              <button
+                onClick={handleCompose}
+                className="page-messages__compose absolute bottom-5 right-5 z-40 flex items-center justify-center w-10 h-10 rounded-full bg-primary text-primary-foreground shadow-lg hover:opacity-90"
+                title="Compose"
+              >
+                <Pencil size={16} />
+              </button>
+            </>
+          )}
+        </>
       ) : (
         <>
           {/* Left: Message list */}
