@@ -2,10 +2,14 @@
 // remove). Provided by EmailAppletRoot.tsx.
 import { createContext, useContext } from "react";
 import type { Account } from "../stores/emailStore";
+import type { Method } from "../ConnectEmailAccount";
 
 export interface EmailAppletActions {
   /** Open Add email; with an address, connect that listed address on this device. */
   openAddEmail(fixedAddress?: string | null): void;
+  /** Connect an account again with another sign-in method (asks first): its
+   *  connection on this device is removed and Add email opens at the details step. */
+  switchMethod(account: Account, method: Method): Promise<void>;
   /** Take an account out of this Applet (asks first). */
   removeFromApplet(account: Account): Promise<void>;
   /** Addresses this Applet lists that have no account on this device. */

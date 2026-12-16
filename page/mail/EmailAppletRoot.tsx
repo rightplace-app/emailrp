@@ -17,6 +17,7 @@ import { useEmailStore, type Account } from "./stores/emailStore";
 import { bindSelectionAtom, setBoundAccountsAtom } from "./stores/emailAtoms";
 import EmailAppletPage from "./EmailAppletPage";
 import AddEmailModal from "./AddEmailModal";
+import type { Method } from "./ConnectEmailAccount";
 import {
   addAddress,
   addressBoundElsewhere,
@@ -40,7 +41,7 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
   const loadAccounts = useEmailStore((s) => s.loadAccounts);
   const accounts = useEmailStore((s) => s.accounts);
   const confirm = useConfirm();
-  const [adding, setAdding] = useState<{ fixedAddress: string | null } | null>(null);
+  const [adding, setAdding] = useState<{ fixedAddress: string | null; method?: Method } | null>(null);
 
   const load = useCallback(async () => {
     const resource = ctx.sdk.resource;
@@ -131,11 +132,29 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
     await loadAccounts().catch(() => {});
   }, [ctx, resourceId, confirm, loadAccounts]);
 
+  const switchMethod = useCallback(async (account: Account, method: Method) => {
+    const ok = await confirm({
+      title: `Connect ${account.email} another way?`,
+      description: "Its current connection is removed from this device and you sign in again. Its mail is downloaded again; nothing changes on the server.",
+      confirmLabel: "Continue",
+      variant: "warning",
+      kind: "email.switch-method",
+    });
+    if (!ok) return;
+    // The address stays listed in this Applet; only the local connection goes.
+    const store = useEmailStore.getState();
+    await store.stopSync(account.id).catch(() => {});
+    await store.removeAccount(account.id);
+    await loadAccounts().catch(() => {});
+    setAdding({ fixedAddress: account.email, method });
+  }, [confirm, loadAccounts]);
+
   const actions = useMemo<EmailAppletActions>(() => ({
     openAddEmail: (fixedAddress) => setAdding({ fixedAddress: fixedAddress ?? null }),
+    switchMethod,
     removeFromApplet,
     missingAddresses,
-  }), [removeFromApplet, missingAddresses]);
+  }), [switchMethod, removeFromApplet, missingAddresses]);
 
   const modal = (
     <AddEmailModal
@@ -144,6 +163,7 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
       onConnected={onConnected}
       checkAddress={checkAddress}
       fixedAddress={adding?.fixedAddress ?? null}
+      initialMethod={adding?.method ?? null}
     />
   );
 

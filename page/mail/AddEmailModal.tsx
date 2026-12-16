@@ -49,9 +49,11 @@ export interface AddEmailModalProps {
   checkAddress: (address: string) => Promise<void>;
   /** Connect this address (listed in the Applet, not connected on this device). */
   fixedAddress?: string | null;
+  /** Start at the details step with this method (switching an account's method). */
+  initialMethod?: Method | null;
 }
 
-export default function AddEmailModal({ open, onClose, onConnected, checkAddress, fixedAddress = null }: AddEmailModalProps) {
+export default function AddEmailModal({ open, onClose, onConnected, checkAddress, fixedAddress = null, initialMethod = null }: AddEmailModalProps) {
   const [step, setStep] = useState<Step>("method");
   const [method, setMethod] = useState<Method>("gmail");
   const [connected, setConnected] = useState<Account | null>(null);
@@ -59,10 +61,10 @@ export default function AddEmailModal({ open, onClose, onConnected, checkAddress
   // Each opening starts at the first step.
   useEffect(() => {
     if (!open) return;
-    setStep("method");
-    setMethod("gmail");
+    setStep(initialMethod ? "details" : "method");
+    setMethod(initialMethod ?? "gmail");
     setConnected(null);
-  }, [open]);
+  }, [open, initialMethod]);
 
   // Keep the account reconcile away from an account that is not listed yet.
   useEffect(() => {
