@@ -1,9 +1,11 @@
 // Errors view of the Email Applet (owner, 2026-12-16): the current error of
 // each account, opened from the Errors item at the top of the sidebar. Each
-// row says what failed in a plain sentence, keeps the server's own text
-// below it, and offers the two fixes: new sign-in details, or a retry.
+// error is an accordion row: the header names the account and what failed;
+// opened, it shows the plain sentence, the server's reply, the technical text
+// formatted (lib/errorText.ts) and the two fixes: new sign-in details, or a retry.
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, Settings } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Loader2, RefreshCw, Settings } from "lucide-react";
+import { errorHeadline, formatDetail, serverReply } from "./lib/errorText";
 import { useEmailStore, type Account } from "./stores/emailStore";
 import { EditAccountModal } from "../settings/EditAccountModal";
 import type { AccountError } from "./hooks/useEmailSyncFooter";
@@ -11,6 +13,14 @@ import type { AccountError } from "./hooks/useEmailSyncFooter";
 export default function EmailErrorsPanel({ accounts, errors }: { accounts: Account[]; errors: AccountError[] }) {
   const [settingsAccount, setSettingsAccount] = useState<Account | null>(null);
   const [retrying, setRetrying] = useState<number | null>(null);
+  // Open rows by account id; the first error starts open.
+  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set(errors.slice(0, 1).map((e) => e.accountId)));
+  const toggle = (id: number) => setOpen((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
 
   async function retry(accountId: number) {
     setRetrying(accountId);
@@ -38,45 +48,74 @@ export default function EmailErrorsPanel({ accounts, errors }: { accounts: Accou
         ) : (
           errors.map((error) => {
             const account = accounts.find((a) => a.id === error.accountId);
+            const isOpen = open.has(error.accountId);
+            const reply = serverReply(error.detail);
+            const headline = errorHeadline(error.detail);
             return (
               <div
                 key={error.accountId}
-                className="comp-email-errors__item rounded-lg border border-border/60 px-4 py-3 flex flex-col gap-2"
+                className="comp-email-errors__item rounded-lg border border-border/60"
                 data-rp-id={String(error.accountId)}
                 data-rp-type="email.accountError"
                 data-rp-label={`${error.email}: ${error.message}`}
               >
-                <div className="comp-email-errors__head flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggle(error.accountId)}
+                  aria-expanded={isOpen}
+                  className="comp-email-errors__head flex items-center gap-2 w-full px-4 py-3 text-left hover:bg-foreground/[0.03]"
+                >
+                  <ChevronRight size={14} className={`comp-email-errors__chevron shrink-0 opacity-70 ${isOpen ? "rotate-90" : ""}`} />
                   <AlertTriangle size={15} className="comp-email-errors__icon shrink-0 text-amber-500" />
                   <span className="comp-email-errors__account font-medium truncate">{error.email}</span>
-                  <span className="comp-email-errors__kind opacity-70">
+                  <span className="comp-email-errors__summary flex-1 min-w-0 truncate opacity-70">{error.message}</span>
+                  <span className="comp-email-errors__kind shrink-0 opacity-70">
                     {error.kind === "signIn" ? "Sign-in" : "Mail sync"}
                   </span>
-                </div>
-                <p className="comp-email-errors__message">{error.message}</p>
-                {error.detail !== error.message && (
-                  <p className="comp-email-errors__detail opacity-70 break-words">{error.detail}</p>
+                </button>
+                {isOpen && (
+                  <div className="comp-email-errors__body flex flex-col gap-3 px-4 pb-4 pt-1 border-t border-border/40">
+                    <p className="comp-email-errors__message pt-2">{error.message}</p>
+                    {error.kind === "sync" && (
+                      <dl className="comp-email-errors__facts grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                        <dt className="comp-email-errors__fact-label opacity-70">What failed</dt>
+                        <dd className="comp-email-errors__fact-value">{headline}</dd>
+                        {reply && (
+                          <>
+                            <dt className="comp-email-errors__fact-label opacity-70">Server reply</dt>
+                            <dd className="comp-email-errors__fact-value break-words">{reply}</dd>
+                          </>
+                        )}
+                      </dl>
+                    )}
+                    <details className="comp-email-errors__technical rounded-md bg-foreground/[0.03] border border-border/40">
+                      <summary className="comp-email-errors__technical-summary cursor-pointer px-3 py-1.5 opacity-80">Technical details</summary>
+                      <div className="comp-email-errors__technical-text whitespace-pre-wrap break-words px-3 pb-3 opacity-80">
+                        {formatDetail(error.detail)}
+                      </div>
+                    </details>
+                    <div className="comp-email-errors__actions flex items-center gap-2">
+                      {account && (
+                        <button
+                          type="button"
+                          onClick={() => setSettingsAccount(account)}
+                          className="comp-email-errors__settings flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border/60 hover:bg-foreground/5"
+                        >
+                          <Settings size={13} /> Account settings
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={retrying === error.accountId}
+                        onClick={() => void retry(error.accountId)}
+                        className="comp-email-errors__retry flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border/60 hover:bg-foreground/5 disabled:opacity-70"
+                      >
+                        {retrying === error.accountId ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
+                        Try again
+                      </button>
+                    </div>
+                  </div>
                 )}
-                <div className="comp-email-errors__actions flex items-center gap-2 pt-1">
-                  {account && (
-                    <button
-                      type="button"
-                      onClick={() => setSettingsAccount(account)}
-                      className="comp-email-errors__settings flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border/60 hover:bg-foreground/5"
-                    >
-                      <Settings size={13} /> Account settings
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={retrying === error.accountId}
-                    onClick={() => void retry(error.accountId)}
-                    className="comp-email-errors__retry flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border/60 hover:bg-foreground/5 disabled:opacity-70"
-                  >
-                    {retrying === error.accountId ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
-                    Try again
-                  </button>
-                </div>
               </div>
             );
           })
