@@ -7,6 +7,7 @@
 // left end.
 import { useEffect, useMemo } from "react";
 import { atom, useAtomValue, useSetAtom } from "jotai";
+import { emailErrorsActiveAtom, emailErrorsFocusAtom, emailOverviewActiveAtom } from "../stores/emailAtoms";
 import type { FooterItem } from "@rightplace/applet-sdk/v2";
 import { emailCtx, invoke } from "../lib/host";
 import { connectErrorMessage } from "../lib/connectErrors";
@@ -40,6 +41,11 @@ export interface AccountError {
 }
 
 const POLL_MS = 5000;
+
+/** Footer item id of an account's error: `error:<accountId>`. */
+export const FOOTER_ERROR_PREFIX = "error:";
+
+type FooterActionApi = { onFooterAction?: (cb: (action: { id: string }) => void) => (() => void) | void };
 
 function sinceText(at: string | null | undefined): string | null {
   if (!at) return null;
@@ -98,10 +104,13 @@ export function footerItemFor(
 ): FooterItem {
   const who = several ? `${account.email.split("@")[0]}: ` : "";
   if (error) {
+    // `id` makes the item clickable on hosts that send footer actions; it opens
+    // this account's error in the Errors view.
     return {
+      id: `${FOOTER_ERROR_PREFIX}${account.id}`,
       text: `${who}${error.kind === "signIn" ? "Sign-in expired" : "Mail sync failed"}`,
-      title: `${account.email}: ${error.message} See Errors in the sidebar.`,
-    };
+      title: `${account.email}: ${error.message} Click to see the error.`,
+    } as FooterItem;
   }
   if (status && status.pending + status.running > 0) {
     const percent = status.total > 0 ? Math.round((status.completed / status.total) * 100) : 0;
@@ -179,4 +188,27 @@ export function useEmailSyncState(accounts: Account[]): void {
       /* not mounted */
     }
   }, []);
+
+  // A click on an error item opens the Errors view at that account's error.
+  const setErrorsActive = useSetAtom(emailErrorsActiveAtom);
+  const setOverviewActive = useSetAtom(emailOverviewActiveAtom);
+  const setFocus = useSetAtom(emailErrorsFocusAtom);
+  useEffect(() => {
+    let api: FooterActionApi | undefined;
+    try {
+      api = emailCtx().sdk.workspaces as FooterActionApi | undefined;
+    } catch {
+      return;
+    }
+    if (typeof api?.onFooterAction !== "function") return;
+    const off = api.onFooterAction((action) => {
+      if (!action?.id?.startsWith(FOOTER_ERROR_PREFIX)) return;
+      const accountId = Number(action.id.slice(FOOTER_ERROR_PREFIX.length));
+      if (!Number.isFinite(accountId)) return;
+      setOverviewActive(false);
+      setErrorsActive(true);
+      setFocus({ accountId, at: Date.now() });
+    });
+    return typeof off === "function" ? off : undefined;
+  }, [setErrorsActive, setOverviewActive, setFocus]);
 }

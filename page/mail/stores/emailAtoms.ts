@@ -74,6 +74,9 @@ export const emailOverviewActiveAtom = atom(false);
 /** When true, the main pane shows the Errors view (the sidebar's Errors item). */
 export const emailErrorsActiveAtom = atom(false);
 
+/** The account whose error the Errors view opens and scrolls to (a footer click). */
+export const emailErrorsFocusAtom = atom<{ accountId: number; at: number } | null>(null);
+
 /** Currently selected thread ID (persisted) */
 const _selectedThreadIdBase = atom<number | null>(null);
 export const selectedThreadIdAtom = atom(

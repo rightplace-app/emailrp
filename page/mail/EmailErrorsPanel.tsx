@@ -3,7 +3,9 @@
 // error is an accordion row: the header names the account and what failed;
 // opened, it shows the plain sentence, the server's reply, the technical text
 // formatted (lib/errorText.ts) and the two fixes: new sign-in details, or a retry.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useAtomValue } from "jotai";
+import { emailErrorsFocusAtom } from "./stores/emailAtoms";
 import { AlertTriangle, CheckCircle2, ChevronRight, Loader2, RefreshCw, Settings } from "lucide-react";
 import { errorHeadline, formatDetail, serverReply } from "./lib/errorText";
 import { useEmailStore, type Account } from "./stores/emailStore";
@@ -15,6 +17,14 @@ export default function EmailErrorsPanel({ accounts, errors }: { accounts: Accou
   const [retrying, setRetrying] = useState<number | null>(null);
   // Open rows by account id; the first error starts open.
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set(errors.slice(0, 1).map((e) => e.accountId)));
+  // A footer click names one account: open its row and bring it into view.
+  const focus = useAtomValue(emailErrorsFocusAtom);
+  const rowRefs = useRef(new Map<number, HTMLDivElement>());
+  useEffect(() => {
+    if (!focus) return;
+    setOpen((prev) => new Set([...prev, focus.accountId]));
+    requestAnimationFrame(() => rowRefs.current.get(focus.accountId)?.scrollIntoView({ block: "nearest" }));
+  }, [focus]);
   const toggle = (id: number) => setOpen((prev) => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id);
@@ -54,6 +64,10 @@ export default function EmailErrorsPanel({ accounts, errors }: { accounts: Accou
             return (
               <div
                 key={error.accountId}
+                ref={(el) => {
+                  if (el) rowRefs.current.set(error.accountId, el);
+                  else rowRefs.current.delete(error.accountId);
+                }}
                 className="comp-email-errors__item rounded-lg border border-border/60"
                 data-rp-id={String(error.accountId)}
                 data-rp-type="email.accountError"
