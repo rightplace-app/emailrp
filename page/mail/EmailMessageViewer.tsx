@@ -21,6 +21,7 @@ import {
 } from "@rightplace/ui";
 import { emailCtx } from "./lib/host";
 import EmailHtmlBody from "./EmailHtmlBody";
+import { errorHeadline } from "./lib/errorText";
 
 const openUrl = async (url: string) => { await emailCtx().sdk.openExternal?.(url); };
 import { useEmailStore, type Message, type MessageBody, type Attachment, type AttachmentPart, type Tag } from "./stores/emailStore";
@@ -127,6 +128,32 @@ const EMPTY_BODY: MessageBody = { messageId: 0, bodyText: null, bodyHtml: null, 
 /** True when a MessageBody has actual displayable content. */
 function hasBodyContent(body: MessageBody | null): boolean {
   return body !== null && (body.bodyHtml !== null || body.bodyText !== null);
+}
+
+function bodyErrorText(err: unknown): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (typeof err === "string" && err) return err;
+  return "The mail server did not return this message.";
+}
+
+/** Shown in place of the body when downloading it failed, so a failure never
+ *  reads as an empty message. The full error is in the tooltip. */
+function BodyLoadError({ error, onRetry, className }: { error: string; onRetry: () => void; className: string }) {
+  return (
+    <div className={`comp-email-message-viewer__body-error ${className}`} role="alert">
+      <div className="comp-email-message-viewer__body-error-title text-foreground">Couldn't download this message.</div>
+      <div className="comp-email-message-viewer__body-error-detail mt-1 text-foreground/70 line-clamp-2 break-words" title={error}>
+        {errorHeadline(error)}
+      </div>
+      <button
+        type="button"
+        className="comp-email-message-viewer__body-error-retry mt-2 rounded px-2 py-1 border border-border/60 hover:bg-foreground/[0.06] text-foreground"
+        onClick={onRetry}
+      >
+        Try again
+      </button>
+    </div>
+  );
 }
 
 // Browse | Agent | Settings tabs in the subject bar.
@@ -654,6 +681,10 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
   const [downloadingPartSpec, setDownloadingPartSpec] = useState<string | null>(null);
   const [loadingHeader, setLoadingHeader] = useState(false);
   const [loadingBody, setLoadingBody] = useState(false);
+  // Why the selected message's body could not be downloaded; `bodyReload`
+  // re-runs the load from "Try again".
+  const [bodyError, setBodyError] = useState<string | null>(null);
+  const [bodyReload, setBodyReload] = useState(0);
   // Tags + smart category for the active message.
   const [accountTags, setAccountTags] = useState<Tag[]>([]);
   const [msgTags, setMsgTags] = useState<Tag[]>([]);
@@ -665,6 +696,7 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
   // ── Thread conversation state ───────────────────────────────────
   const [threadMessages, setThreadMessages] = useState<Message[]>([]);
   const [threadBodies, setThreadBodies] = useState<Record<number, MessageBody | null>>({});
+  const [threadBodyErrors, setThreadBodyErrors] = useState<Record<number, string>>({});
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [loadingThread, setLoadingThread] = useState(false);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
@@ -801,6 +833,13 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
       if (threadBodiesRef.current[msgId] !== undefined) return;
       // Set placeholder to prevent duplicate loads
       setThreadBodies((prev) => ({ ...prev, [msgId]: null }));
+      setThreadBodyErrors((prev) => {
+        if (!(msgId in prev)) return prev;
+        const next = { ...prev };
+        delete next[msgId];
+        return next;
+      });
+      const fetchFailure: { error: string | null } = { error: null };
       try {
         // If body isn't fetched yet, try to fetch it from IMAP
         const msg = await getMessage(msgId);
@@ -808,6 +847,7 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
           // Backend resolves the correct mailbox when uid=0
           await fetchBodyWithRetry(fetchBody, msgId, effectiveMailboxId ?? 0, 0).catch((err) => {
             console.warn("[email] Thread body fetch failed for message", msgId, err);
+            fetchFailure.error = bodyErrorText(err);
           });
           // Re-read message to get the updated snippet from body extraction
           const updated = await getMessage(msgId);
@@ -831,6 +871,10 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
         }
         const body = await getMessageBody(msgId);
         setThreadBodies((prev) => ({ ...prev, [msgId]: body ?? EMPTY_BODY }));
+        const failure = fetchFailure.error;
+        if (failure !== null && !hasBodyContent(body)) {
+          setThreadBodyErrors((prev) => ({ ...prev, [msgId]: failure }));
+        }
 
         // Auto-mark as read when message is opened
         if (msg && !msg.isSeen && effectiveMailboxId) {
@@ -858,8 +902,9 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
         }
       } catch (err) {
         console.warn("[email] Thread body load failed for message", msgId, err);
-        // Body fetch failed — show empty body instead of infinite spinner
+        // Body load failed — show the error instead of an infinite spinner
         setThreadBodies((prev) => ({ ...prev, [msgId]: EMPTY_BODY }));
+        setThreadBodyErrors((prev) => ({ ...prev, [msgId]: bodyErrorText(err) }));
       }
     },
     [getMessage, getMessageBody, fetchBody, effectiveMailboxId, setFlags, setProjectEmailThreads]
@@ -938,6 +983,7 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
     setLoadingHeader(true);
     setLoadingBody(true);
     setBody(null);
+    setBodyError(null);
     setAttachments([]);
 
     (async () => {
@@ -987,11 +1033,13 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
 
         // Phase 2: Load body (may be slow -- IMAP fetch if not cached)
         // Retries up to 3 times with backoff if pool is exhausted
+        let fetchError: string | null = null;
         if (!msg.bodyFetched) {
           try {
             await fetchBodyWithRetry(fetchBody, selectedMessageId, selectedMailboxId ?? 0, 0);
           } catch (err) {
             console.warn("[email] Body fetch failed after retries:", err);
+            fetchError = bodyErrorText(err);
           }
         }
 
@@ -1004,15 +1052,17 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
           setBody(msgBody);
           setAttachments(atts);
           setAttachmentParts(parts);
+          if (fetchError !== null && !hasBodyContent(msgBody)) setBodyError(fetchError);
         }
       } catch (err) {
         console.error("[email] Message load failed:", err);
+        if (!cancelled) setBodyError(bodyErrorText(err));
       }
       if (!cancelled) setLoadingBody(false);
     })();
 
     return () => { cancelled = true; };
-  }, [selectedMessageId, isThreadView]);
+  }, [selectedMessageId, isThreadView, bodyReload]);
 
   // Build srcdoc for iframe (replaces doc.write approach that fails in Tauri sandbox)
   const isDark = !isLight && bodyDark;
@@ -1507,6 +1557,14 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
                   isCollapsed={collapsed.has(msg.id)}
                   onToggle={() => toggleCollapse(msg.id)}
                   body={threadBodies[msg.id] ?? null}
+                  bodyError={threadBodyErrors[msg.id] ?? null}
+                  onRetryBody={() => {
+                    // loadThreadBody skips ids it already holds, so drop this one first.
+                    const next = { ...threadBodiesRef.current };
+                    delete next[msg.id];
+                    threadBodiesRef.current = next;
+                    void loadThreadBody(msg.id);
+                  }}
                   isDark={isDark}
                   onDownload={handleDownloadAttachment}
                 />
@@ -1803,6 +1861,8 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
               </div>
             ) : hasBodyContent(body) ? (
               <SingleMessageIframe body={body} isDark={isDark} />
+            ) : bodyError !== null ? (
+              <BodyLoadError className="py-6 px-6" error={bodyError} onRetry={() => setBodyReload((n) => n + 1)} />
             ) : (
               <div className="comp-email-message-viewer__body-empty py-6 px-6 text-foreground/70">
                 (no content)
@@ -1913,6 +1973,8 @@ function ThreadMessageItem({
   isCollapsed,
   onToggle,
   body,
+  bodyError,
+  onRetryBody,
   isDark,
   onDownload,
 }: {
@@ -1920,6 +1982,8 @@ function ThreadMessageItem({
   isCollapsed: boolean;
   onToggle: () => void;
   body: MessageBody | null;
+  bodyError: string | null;
+  onRetryBody: () => void;
   isDark: boolean;
   onDownload: (att: Attachment) => void;
 }) {
@@ -2007,6 +2071,8 @@ function ThreadMessageItem({
             isDark={isDark}
             stripQuotes
           />
+        ) : body && bodyError !== null ? (
+          <BodyLoadError className="py-4" error={bodyError} onRetry={onRetryBody} />
         ) : body ? (
           <div className="comp-email-message-viewer__thread-body-empty py-4 text-foreground/70">
             (no content)
