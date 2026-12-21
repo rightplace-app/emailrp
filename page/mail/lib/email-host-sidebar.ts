@@ -2,6 +2,7 @@
 // (`ctx.sdk.workspaces.setSidebar`). Pure: it maps the page's existing state
 // (accounts, mailboxes, selection, collapsed accounts) to the generic model,
 // and parses the ids the host sends back.
+import { accountContext, mailboxContext } from "./copyContext";
 import type { SidebarBlock, SidebarItem, SidebarModel } from "@rightplace/applet-sdk/v2";
 import type { Account, Mailbox } from "../stores/emailStore";
 import { getMailboxDisplayName, getMailboxIconName } from "./mailboxIcons";
@@ -76,6 +77,9 @@ export function buildEmailSidebarModel(input: BuildEmailSidebarModelInput): Side
       ...(account.authStatus === "expired"
         ? { badges: [{ icon: "AlertTriangle", tone: "amber" as const, title: "Sign-in expired" }] }
         : {}),
+      // The same request as the row's Copy context: the row can be dragged onto a chat
+      // (sidebarFeatures "itemContext"; older hosts ignore it).
+      context: accountContext(account),
     };
     if (list) {
       item.children = list.filter((mb) => !input.isHidden(mb)).map((mb): SidebarItem => ({
@@ -83,6 +87,7 @@ export function buildEmailSidebarModel(input: BuildEmailSidebarModelInput): Side
         label: getMailboxDisplayName(mb.name, mb.path),
         icon: getMailboxIconName(mb.role, mb.name),
         ...(mb.unseenCount > 0 ? { trailing: String(mb.unseenCount) } : {}),
+        context: mailboxContext(account, mb, getMailboxDisplayName(mb.name, mb.path)),
       }));
     } else if (input.loading[`mailboxes_${account.id}`]) {
       loadingIds.push(id);
