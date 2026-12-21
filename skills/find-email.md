@@ -1,6 +1,6 @@
 # Find Email
 
-Find messages in an Email Applet's accounts: by words, by sender, recipient, subject, date, read state, star or attachment, or on the mail server itself. Every method here only reads (or downloads into the local cache); none changes mail. Ids come from `listAccounts` / `listMailboxes` (see `inspect-inbox`). With one account in the Applet, `accountId` can be left out; with several, name it.
+Find messages in an Email Applet's accounts: by words, by sender, recipient, subject, date, read state, star or attachment, or on the mail server itself. The methods here read (or download into the local cache), except the ones that change the user's table columns; none changes mail. Ids come from `listAccounts` / `listMailboxes` (see `inspect-inbox`). With one account in the Applet, `accountId` can be left out; with several, name it.
 
 ## Pick the method
 
@@ -8,9 +8,10 @@ Find messages in an Email Applet's accounts: by words, by sender, recipient, sub
 |---|---|
 | Words in the subject, body or participants ("the invoice from last year") | `@rightplace/email.search` |
 | Sender, recipient, subject part, date range, unread, starred, with attachments, or words plus any of these | `@rightplace/email.searchAdvanced` |
+| A mailbox as a table: the filters above plus sorting, a total, tags, and the columns the user added themselves | `@rightplace/email.listTable` |
 | Nothing found locally, mail older than what is synced, or Gmail's own search syntax | `@rightplace/email.searchServer` |
 
-All three return message rows (`id`, `threadId`, `subject`, `fromAddress`, `fromName`, `date`, `snippet`, `hasAttachments`, `isSeen`, ...). Read a hit with `getBody` (then `fetchBody` + `getBody` when the body is not cached), or the whole conversation with `getThread`.
+`search`, `searchAdvanced` and `searchServer` return message rows (`id`, `threadId`, `subject`, `fromAddress`, `fromName`, `date`, `snippet`, `hasAttachments`, `isSeen`, ...). Read a hit with `getBody` (then `fetchBody` + `getBody` when the body is not cached), or the whole conversation with `getThread`.
 
 ## `search`: words
 
@@ -35,6 +36,18 @@ Examples:
 - Unread mail in the inbox: `{ filter: { mailboxId: 12, isUnread: true } }`
 - What Acme sent this month with attachments: `{ filter: { from: "acme", after: "2026-12-01", hasAttachment: true } }`
 - Starred mail about the contract: `{ filter: { isStarred: true, textQuery: "contract" } }`
+
+## `listTable`: the table view, and the user's own columns
+
+`{ resourceId, mailboxId, filters?, sort?, search?, limit?, offset? }` → `{ threads, total }`, one row per conversation. Filters and sort cover the whole mailbox. Call it for the Email Applet (`resourceId`): the user's columns belong to it.
+
+- `filters`: `[{ columnId, value }]`, all required. Built-in columns: `from`, `to`, `cc`, `bcc`, `subject` (part of the text); `date` (`2026-12-01~2026-12-31`); `messages` (`gte:5`); `status` (`Unread` | `Read`); `pinned` (`Pinned` | `Not pinned`); `attachments` (`With attachment` | `No attachment`); `category` (`People|Notifications|Newsletters`); `tags` (`name|name`).
+- The user's columns: `@rightplace/email.listTableColumns` `{ resourceId }` → `[{ id, name, type, options }]`. Filter and sort by the `id`; a row's values are in `values[id]`.
+- Change them: `saveTableColumn` (no `id` adds one; type text, textarea, number, date, datetime, color, select, boolean), `setTableValue` `{ resourceId, threadId, columnId, value }` (null clears), `deleteTableColumn` (deletes every value in it: confirm first). None of these changes mail.
+
+- About one sender: `@rightplace/email.getSender` `{ resourceId, mailboxId, address }` → names used, `received` / `sent` counts, first and last date, recent conversations.
+
+Example, mark a conversation as waiting: find the column named "Stage" with `listTableColumns`, then `setTableValue` with its `id` and `"Waiting"`.
 
 ## `searchServer`: the mail server
 

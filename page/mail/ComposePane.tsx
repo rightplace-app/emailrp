@@ -9,6 +9,7 @@ import {
   composeModeAtom,
   composeOpenAtom,
   composeReplyToIdAtom,
+  composeToAtom,
   selectedAccountIdAtom,
 } from "./stores/emailAtoms";
 
@@ -71,7 +72,8 @@ function ComposePaneBody({ onClose }: { onClose: () => void }) {
   const getMessageBody = useEmailStore((s) => s.getMessageBody);
 
   const fromAccountId = accountId;
-  const [toAddresses, setToAddresses] = useState<string[]>([]);
+  const initialTo = useAtomValue(composeToAtom);
+  const [toAddresses, setToAddresses] = useState<string[]>(initialTo);
   const [ccAddresses, setCcAddresses] = useState<string[]>([]);
   const [bccAddresses, setBccAddresses] = useState<string[]>([]);
   const [subject, setSubject] = useState("");

@@ -18,6 +18,7 @@ mod js;
 mod schema;
 mod scope;
 mod sql;
+mod table;
 
 use js::{base64_decode, base64url_encode, js_number, to_js_string, truthy};
 use rp_applet_guest::{Ctx, MethodError};
@@ -31,7 +32,7 @@ type R = Result<Value, MethodError>;
 
 /// Each verb runs its body with the params and result shaped as Zod did.
 macro_rules! email_methods {
-    ($($verb:ident => $body:ident),* $(,)?) => {
+    ($($verb:ident => $body:path),* $(,)?) => {
         $(
             #[allow(non_snake_case)]
             fn $verb(ctx: &Ctx, params: Value) -> R {
@@ -108,6 +109,12 @@ email_methods! {
     fetchBody => fetch_body,
     fetchAttachment => fetch_attachment,
     getThread => get_thread,
+    listTable => table::list_table,
+    listTableColumns => table::list_columns,
+    saveTableColumn => table::save_column,
+    deleteTableColumn => table::delete_column,
+    setTableValue => table::set_value,
+    getSender => table::get_sender,
     listDrafts => list_drafts,
     listViews => list_views,
     deleteDraft => delete_draft,
@@ -665,3 +672,6 @@ fn fetch_attachment(ctx: &Ctx, params: Value) -> R {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod table_tests;

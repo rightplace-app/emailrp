@@ -280,7 +280,11 @@ interface EmailStore {
    *  downloads that message's readable body (as opening it would; the server's
    *  read flag is unchanged) and puts its excerpt on the thread row. One
    *  message at a time, so an explicit open always has a free body fetch. */
-  prefetchSnippets: (mailboxId: number, threadIds: number[]) => Promise<void>;
+  prefetchSnippets: (
+    mailboxId: number,
+    threadIds: number[],
+    onSnippet?: (threadId: number, snippet: string) => void,
+  ) => Promise<void>;
   /** Active smart-category filter (Spark-style). Applied to every thread load
    *  so background sync reloads stay filtered. "all" = no filter. */
   categoryFilter: "all" | "person" | "notification" | "newsletter";
@@ -649,7 +653,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     }
   },
 
-  prefetchSnippets: async (mailboxId, threadIds) => {
+  prefetchSnippets: async (mailboxId, threadIds, onSnippet) => {
     for (const threadId of threadIds) {
       const messages = await callEmail<Message[]>("listMessages", { mailboxId, threadId, limit: 200 });
       const latest = messages.reduce<Message | null>(
@@ -665,6 +669,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       }
       const updated = await get().getMessage(latest.id);
       if (!updated?.snippet) continue;
+      onSnippet?.(threadId, updated.snippet);
       set((s) => {
         const existing = s.threads[mailboxId];
         if (!existing) return s;

@@ -55,7 +55,11 @@
     "media:read",
     "external:open",
     "context_ids:create",
-    "clipboard:write"
+    "clipboard:write",
+    "resourceDb:read",
+    "resourceDb:write",
+    "resource_sync:read",
+    "resource_sync:manage"
   ],
   "providers": [
     {
@@ -424,6 +428,571 @@
         "required": [
           "threads",
           "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.listTable",
+      "category": "threads",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List a mailbox's conversations as table rows, filtered, sorted and searched over the whole mailbox, with the Email Applet's own columns in `values` (by column id). `filters` are `{ columnId, value }`, all required: `from`, `to`, `cc`, `bcc`, `subject` (part of the text), `date` (`2026-12-01~2026-12-31`, either side may be blank), `messages` (`gte:5`; eq neq gt gte lt lte), `status` (`Unread` or `Read`), `pinned` (`Pinned` or `Not pinned`), `attachments` (`With attachment` or `No attachment`), `category` (`People|Notifications|Newsletters`), `tags` (`name|name`), or a column id from `listTableColumns` (text: part of it; select: `a|b`; number: like messages; date: like date; boolean: `Yes` or `No`). `sort.columnId` is date (default, newest first), from, subject, messages, status, pinned or a column id. `search` matches words as `search` does. Returns the page and the `total` that match.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "mailboxId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "search": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "columnId": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "columnId",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "sort": {
+            "type": "object",
+            "properties": {
+              "columnId": {
+                "type": "string"
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "asc",
+                  "desc"
+                ]
+              }
+            },
+            "required": [
+              "columnId",
+              "direction"
+            ],
+            "additionalProperties": false
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "mailboxId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "threads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "mailboxId": {
+                  "type": "integer"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "msgCount": {
+                  "type": "integer"
+                },
+                "latestDate": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hasUnread": {
+                  "type": "boolean"
+                },
+                "isFlagged": {
+                  "type": "boolean"
+                },
+                "fromName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fromAddress": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "snippetStale": {
+                  "type": "boolean"
+                },
+                "hasAttachments": {
+                  "type": "boolean"
+                },
+                "toAddresses": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "category": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "color": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "color"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "values": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "ccAddresses": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "bccAddresses": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "mailboxId",
+                "subject",
+                "msgCount",
+                "latestDate",
+                "snippet",
+                "hasUnread",
+                "isFlagged",
+                "fromName",
+                "fromAddress",
+                "snippetStale",
+                "hasAttachments",
+                "toAddresses",
+                "category",
+                "tags",
+                "values",
+                "ccAddresses",
+                "bccAddresses"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "threads",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.listTableColumns",
+      "category": "views",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "List the columns the user added to the Email Applet's table view (id, name, type, options). Their values are in `listTable` rows.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "numberFormat": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "type",
+            "options",
+            "numberFormat"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.saveTableColumn",
+      "category": "views",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Add a column to the Email Applet's table view (no `id`), or change one (its `id` and the fields to change). A `select` column takes `options`. Columns and values belong to the Applet and never change mail.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "textarea",
+              "number",
+              "date",
+              "datetime",
+              "color",
+              "select",
+              "boolean"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200
+          },
+          "numberFormat": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "numberFormat": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "options",
+          "numberFormat"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.deleteTableColumn",
+      "category": "views",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Delete a column of the table view and every value in it. Cannot be undone: confirm with the user first. Mail is not changed. Returns null.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.setTableValue",
+      "category": "views",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Set a conversation's value in a column the user added (`listTableColumns`). `threadId` is a row id of `listTable` or `list`. null or an empty text clears it. Mail is not changed.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "columnId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "threadId",
+          "columnId",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "integer"
+          },
+          "columnId": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "threadId",
+          "columnId",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
+      "name": "@rightplace/email.getSender",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "What the account's mail says about one address: the names it used, how many messages came from it (`received`) and went to it (`sent`), the first and last date, and its latest conversations in the mailbox. Reads the local cache.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "mailboxId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320
+          }
+        },
+        "required": [
+          "mailboxId",
+          "address"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "received": {
+            "type": "integer"
+          },
+          "sent": {
+            "type": "integer"
+          },
+          "firstDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "threadId": {
+                  "type": "integer"
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subject": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hasUnread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "threadId",
+                "date",
+                "subject",
+                "hasUnread"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "address",
+          "names",
+          "received",
+          "sent",
+          "firstDate",
+          "lastDate",
+          "recent"
         ],
         "additionalProperties": false
       },
@@ -3785,6 +4354,7 @@
   "tools": [
     "@rightplace/email.health",
     "@rightplace/email.list",
+    "@rightplace/email.listTable",
     "@rightplace/email.get",
     "@rightplace/email.send",
     "@rightplace/email.openCompose",
@@ -3821,7 +4391,12 @@
     "@rightplace/email.listDrafts",
     "@rightplace/email.listViews",
     "@rightplace/email.deleteDraft",
-    "@rightplace/email.deleteMessages"
+    "@rightplace/email.deleteMessages",
+    "@rightplace/email.listTableColumns",
+    "@rightplace/email.saveTableColumn",
+    "@rightplace/email.deleteTableColumn",
+    "@rightplace/email.setTableValue",
+    "@rightplace/email.getSender"
   ],
   "toolVersion": "2026-06-06-000001",
   "events": {
@@ -3865,7 +4440,7 @@
     {
       "id": "find-email",
       "title": "Find Email",
-      "description": "Find messages by words (`search`), by sender, recipient, subject, date, unread, starred or attachments (`searchAdvanced`), or on the mail server with Gmail syntax (`searchServer`). Read-only.",
+      "description": "Find messages by words (`search`), by sender, recipient, subject, date, unread, starred or attachments (`searchAdvanced`), or on the mail server with Gmail syntax (`searchServer`); read a mailbox as a table and fill the user's own columns (`listTable`, `setTableValue`).",
       "path": "skills/find-email.md",
       "requires": [
         {
@@ -3876,6 +4451,21 @@
         },
         {
           "method": "@rightplace/email.searchServer"
+        },
+        {
+          "method": "@rightplace/email.listTable"
+        },
+        {
+          "method": "@rightplace/email.listTableColumns"
+        },
+        {
+          "method": "@rightplace/email.saveTableColumn"
+        },
+        {
+          "method": "@rightplace/email.setTableValue"
+        },
+        {
+          "method": "@rightplace/email.deleteTableColumn"
         }
       ]
     },
@@ -3910,5 +4500,32 @@
         }
       ]
     }
-  ]
+  ],
+  "sync": {
+    "databases": [
+      {
+        "id": "fields",
+        "engine": "sqlite",
+        "scope": "resource",
+        "filename": "fields.db",
+        "schemaEpoch": 1,
+        "tables": {
+          "include": [
+            "table_columns",
+            "cell_values"
+          ],
+          "policies": {
+            "table_columns": {
+              "identity": "natural-key",
+              "merge": "field-lww-preserve-loser"
+            },
+            "cell_values": {
+              "identity": "natural-key",
+              "merge": "field-lww-preserve-loser"
+            }
+          }
+        }
+      }
+    ]
+  }
 }

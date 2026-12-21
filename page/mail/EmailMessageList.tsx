@@ -4,23 +4,17 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { invoke } from "./lib/host";
 import { callEmail } from "./lib/emailMethods";
 import { ctxAttrs } from "./lib/contextAnchor";
-import { inertHtmlText } from "./lib/inertHtml";
-import { Search, RefreshCw, Paperclip, Reply, Forward, Send, EyeOff, Eye, Pin, PinOff, Archive, ShieldAlert, Tag as TagIcon, SlidersHorizontal, Trash2, Copy } from "lucide-react";
+import { Search, RefreshCw, Paperclip, Pin, ShieldAlert } from "lucide-react";
 import {
   ContextMenu,
-  type ContextMenuState,
-  type ContextMenuItem,
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
   SelectItem,
   Button,
-  useConfirm,
-  useToast,
 } from "@rightplace/ui";
-import { uiStore } from "../settings/desktopPreferences";
-import { useEmailStore, type Message, type Thread, type Tag } from "./stores/emailStore";
+import { useEmailStore, type Message, type Thread } from "./stores/emailStore";
 import {
   selectedMailboxIdAtom,
   selectedAccountIdAtom,
@@ -30,7 +24,6 @@ import {
   searchQueryAtom,
   syncProgressAtom,
   emailListFilterAtom,
-  projectEmailThreadsAtom,
 } from "./stores/emailAtoms";
 import {
   decodeMimeHeader,
@@ -38,115 +31,11 @@ import {
 } from "./lib/emailUtils";
 import { useEmailShortcuts } from "./hooks/useEmailShortcuts";
 import BulkActionBar from "./components/BulkActionBar";
-import { useOpenCompose } from "./hooks/useOpenCompose";
-import { contextAttr, copyContext, messageContext, threadContext, type ContextRequest } from "./lib/copyContext";
-
-// ── Snippet Prefetch Queue (module-level) ─────────────────────────
-//
-// A thread row whose latest message has no body yet shows "…". When such a
-// row scrolls into view, its thread is queued and the queue loads the preview
-// (the latest message's readable body) one message at a time. Restores the
-// list preview removed from Core on 2026-07-13 (8a4b469f6f), now through
-// `fetchBody`, which downloads one text part instead of the whole message.
-
-const SNIPPET_BATCH_SIZE = 10;
-const snippetQueue = new Set<number>();
-/** Threads already tried in this mailbox: a failed fetch is not retried on
- *  every scroll; opening the message still fetches it. */
-const snippetTried = new Set<number>();
-let snippetFlushTimer: ReturnType<typeof setTimeout> | null = null;
-let snippetMailboxId: number | null = null;
-let snippetRunning = false;
-
-function enqueueSnippetPrefetch(threadId: number, mailboxId: number) {
-  if (snippetMailboxId !== mailboxId) {
-    clearSnippetQueue();
-    snippetMailboxId = mailboxId;
-  }
-  if (snippetTried.has(threadId)) return;
-  snippetQueue.add(threadId);
-  if (snippetFlushTimer) clearTimeout(snippetFlushTimer);
-  snippetFlushTimer = setTimeout(flushSnippetQueue, 500);
-}
-
-function flushSnippetQueue() {
-  snippetFlushTimer = null;
-  if (snippetRunning || snippetQueue.size === 0 || snippetMailboxId == null) return;
-  const mailboxId = snippetMailboxId;
-  const ids = Array.from(snippetQueue).slice(0, SNIPPET_BATCH_SIZE);
-  for (const id of ids) {
-    snippetQueue.delete(id);
-    snippetTried.add(id);
-  }
-  snippetRunning = true;
-  useEmailStore
-    .getState()
-    .prefetchSnippets(mailboxId, ids)
-    .catch((e) => {
-      console.warn("[email] prefetch snippets failed:", e);
-    })
-    .finally(() => {
-      snippetRunning = false;
-      // Rows that scrolled in meanwhile, or the rest of a long queue.
-      if (snippetQueue.size > 0 && snippetMailboxId === mailboxId) {
-        snippetFlushTimer = setTimeout(flushSnippetQueue, 500);
-      }
-    });
-}
-
-function clearSnippetQueue() {
-  snippetQueue.clear();
-  snippetTried.clear();
-  if (snippetFlushTimer) {
-    clearTimeout(snippetFlushTimer);
-    snippetFlushTimer = null;
-  }
-  snippetMailboxId = null;
-}
-
-// ── Helpers ────────────────────────────────────────────────────────
-
-/** Strip HTML tags, decode entities, remove invisible chars, and return first real text. */
-// Zero-width & invisible Unicode characters to remove
-const INVISIBLE_RE = /[\u200B-\u200F\u2028-\u202F\u2060-\u206F\uFEFF\u00AD\u034F\u061C\u180E\uFFFC]/g;
-function stripHtml(text: string): string {
-  return inertHtmlText(text)
-    .replace(INVISIBLE_RE, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function formatDate(dateStr: string | null): string {
-  if (!dateStr) return "";
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return "";
-    const now = new Date();
-    const isToday =
-      d.getDate() === now.getDate() &&
-      d.getMonth() === now.getMonth() &&
-      d.getFullYear() === now.getFullYear();
-
-    if (isToday) {
-      return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    }
-
-    const diffDays = Math.floor(
-      (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24)
-    );
-    if (diffDays < 7 && diffDays >= 0) {
-      return d.toLocaleDateString([], { weekday: "short" });
-    }
-
-    if (d.getFullYear() !== now.getFullYear()) {
-      return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
-    }
-
-    return d.toLocaleDateString([], { month: "short", day: "numeric" });
-  } catch {
-    return "";
-  }
-}
+import EmailLayoutToggle from "./components/EmailLayoutToggle";
+import { useEmailRowMenu } from "./hooks/useEmailRowMenu";
+import { clearSnippetQueue, enqueueSnippetPrefetch } from "./lib/snippetQueue";
+import { formatDate, stripHtml } from "./lib/rowText";
+import { contextAttr, messageContext, threadContext } from "./lib/copyContext";
 
 // ── Advanced Search ────────────────────────────────────────────────
 
@@ -200,7 +89,6 @@ const LOCAL_SEARCH_DEBOUNCE_MS = 200;
 const MIN_LOCAL_SEARCH_CHARS = 2;
 
 export default function EmailMessageList({ overrideThreads }: { overrideThreads?: Thread[] } = {}) {
-  const openCompose = useOpenCompose();
   const selectedMailboxId = useAtomValue(selectedMailboxIdAtom);
   const selectedAccountId = useAtomValue(selectedAccountIdAtom);
   const [selectedMessageId, setSelectedMessageId] = useAtom(selectedMessageIdAtom);
@@ -210,7 +98,6 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
   const selectedThreadId = useAtomValue(selectedThreadIdAtom);
   const syncProgress = useAtomValue(syncProgressAtom);
   const [listFilter, setListFilter] = useAtom(emailListFilterAtom);
-  const setProjectEmailThreads = useSetAtom(projectEmailThreadsAtom);
   const threads = useEmailStore((s) => s.threads);
   const loadThreads = useEmailStore((s) => s.loadThreads);
   const loadMoreThreads = useEmailStore((s) => s.loadMoreThreads);
@@ -219,50 +106,12 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
   const categoryFilter = useEmailStore((s) => s.categoryFilter);
   const setCategoryFilter = useEmailStore((s) => s.setCategoryFilter);
   const searchMessages = useEmailStore((s) => s.searchMessages);
-  const setFlags = useEmailStore((s) => s.setFlags);
-  const moveMessages = useEmailStore((s) => s.moveMessages);
-  const archiveMessages = useEmailStore((s) => s.archiveMessages);
-  const deleteMessages = useEmailStore((s) => s.deleteMessages);
-  const confirm = useConfirm();
-  const showToast = useToast();
 
-  // Optimistic removal: on archive/delete a row slides out immediately and is
-  // dropped from the list, assuming the op succeeds. If it fails, the row is
-  // restored and an error toast is shown.
-  const [removingIds, setRemovingIds] = useState<Set<number>>(new Set());
-  const [hiddenIds, setHiddenIds] = useState<Set<number>>(new Set());
-  const removeThreadOptimistically = useCallback(
-    (threadId: number, op: () => Promise<void>, label: string) => {
-      setRemovingIds((prev) => new Set(prev).add(threadId));
-      let cancelled = false;
-      const hideTimer = window.setTimeout(() => {
-        if (!cancelled) setHiddenIds((prev) => new Set(prev).add(threadId));
-      }, 240);
-      op().catch((err) => {
-        // Bring the row back and report the failure.
-        cancelled = true;
-        window.clearTimeout(hideTimer);
-        setRemovingIds((prev) => {
-          const next = new Set(prev);
-          next.delete(threadId);
-          return next;
-        });
-        setHiddenIds((prev) => {
-          const next = new Set(prev);
-          next.delete(threadId);
-          return next;
-        });
-        showToast({ title: `Couldn't ${label} email`, message: String(err) });
-      });
-    },
-    [showToast],
-  );
-  const mailboxes = useEmailStore((s) => s.mailboxes);
-  const loadTags = useEmailStore((s) => s.loadTags);
-  const tagMessages = useEmailStore((s) => s.tagMessages);
-  const untagMessages = useEmailStore((s) => s.untagMessages);
-  const tagsForMessages = useEmailStore((s) => s.tagsForMessages);
-  const [accountTags, setAccountTags] = useState<Tag[]>([]);
+  const reloadThreads = useCallback((mailboxId: number) => {
+    loadThreads(mailboxId, PAGE_SIZE).catch(() => {});
+  }, [loadThreads]);
+  const rowMenu = useEmailRowMenu({ onReload: reloadThreads });
+  const { removingIds, hiddenIds } = rowMenu;
   const [searchResults, setSearchResults] = useState<Message[]>([]);
   const [searching, setSearching] = useState(false);
   const [serverSearching, setServerSearching] = useState(false);
@@ -285,7 +134,6 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
   const loadingMoreRef = useRef(false);
   const restoredRef = useRef(false);
   const isRestoringRef = useRef(true);
-  const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
 
   // Clear selection when mailbox changes (skip during initial restore).
   useEffect(() => {
@@ -298,8 +146,7 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
     setSelectedMessageId(null);
     clearSnippetQueue();
     unreadSnapshotRef.current = new Set();
-    setRemovingIds(new Set());
-    setHiddenIds(new Set());
+    rowMenu.resetRemoved();
   }, [selectedMailboxId]);
 
   // Load threads when mailbox OR the smart-category filter changes.
@@ -308,17 +155,6 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
     if (!selectedMailboxId) return;
     loadThreads(selectedMailboxId, PAGE_SIZE).catch(() => {});
   }, [selectedMailboxId, categoryFilter]);
-
-  // Keep the account's tag list ready for the right-click "Tag" submenu.
-  useEffect(() => {
-    if (!selectedAccountId) {
-      setAccountTags([]);
-      return;
-    }
-    loadTags(selectedAccountId)
-      .then(setAccountTags)
-      .catch(() => setAccountTags([]));
-  }, [selectedAccountId, loadTags]);
 
   // Server-side search (IMAP): fetches + persists matches, then merges them
   // into the local results. Best-effort — failures keep the local results.
@@ -493,306 +329,6 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
   };
   useEmailShortcuts("list", listHandlers);
 
-  // ── Context menu helpers ──────────────────────────────────────────
-
-  /** Optimistically update thread flags in both zustand store and project email atom. */
-  const updateThreadFlags = useCallback(
-    (threadId: number, patch: Partial<Thread>, mailboxId?: number | null) => {
-      const mbId = mailboxId ?? selectedMailboxId;
-      if (mbId) {
-        useEmailStore.setState((s) => {
-          const list = s.threads[mbId];
-          if (!list) return s;
-          return { threads: { ...s.threads, [mbId]: list.map((t) => t.id === threadId ? { ...t, ...patch } : t) } };
-        });
-      }
-      setProjectEmailThreads((prev) =>
-        prev.map((t) => t.id === threadId ? { ...t, ...patch } : t)
-      );
-    },
-    [selectedMailboxId, setProjectEmailThreads],
-  );
-
-  const buildContextMenuItems = useCallback(
-    (
-      mailboxId: number | null,
-      accountId: number | null,
-      msgId: number,
-      isUnread: boolean,
-      msgIds?: number[],
-      isFlagged?: boolean,
-      threadId?: number,
-      currentCategory?: string | null,
-      assignedTagIds?: Set<number>,
-      contextRequest?: ContextRequest,
-    ): ContextMenuItem[] => {
-      const ids = msgIds ?? [msgId];
-      // Mailbox list for the thread's account (project views have no global
-      // selection, so resolve from the passed account).
-      const acctMailboxes = accountId ? mailboxes[accountId] || [] : [];
-      // Archive target: a real Archive folder, else Gmail's All Mail (the
-      // backend removes the \Inbox label for Gmail-style archive).
-      const archiveTarget =
-        acctMailboxes.find((mb) => mb.role === "archive") ??
-        acctMailboxes.find((mb) => mb.role === "all");
-      const spamMailbox = acctMailboxes.find((mb) => mb.role === "spam");
-
-      // Smart-category override (sticky). Refresh the list after so a
-      // category-filtered view picks up the move.
-      const categoryChildren: ContextMenuItem[] = (
-        [
-          ["person", "People"],
-          ["notification", "Notifications"],
-          ["newsletter", "Newsletters"],
-        ] as const
-      ).map(([value, label]) => ({
-        label,
-        checked: currentCategory === value,
-        onAction: () => {
-          callEmail("setCategory", { input: { messageIds: ids, category: value } })
-            .then(() => {
-              if (mailboxId) {
-                loadThreads(mailboxId, PAGE_SIZE).catch(() => {});
-              }
-            })
-            .catch(() => {});
-        },
-      }));
-
-      // Toggle existing account tags on the selected message(s).
-      const tagChildren: ContextMenuItem[] =
-        accountTags.length === 0
-          ? [{ label: "No tags yet", disabled: true, onAction: () => {} }]
-          : accountTags.map((t) => {
-              const isAssigned = assignedTagIds?.has(t.id) ?? false;
-              return {
-                label: t.name,
-                color: t.color ?? undefined,
-                checked: isAssigned,
-                onAction: () => {
-                  const op = isAssigned
-                    ? untagMessages(ids, t.id)
-                    : tagMessages(ids, t.id);
-                  op.catch(() => {});
-                },
-              };
-            });
-
-      return [
-        {
-          label: "Reply",
-          icon: Reply,
-          shortcut: "R",
-          onAction: () => {
-            openCompose({
-              accountId,
-              mode: "reply",
-              replyToId: msgId,
-            }).catch(() => {});
-          },
-        },
-        {
-          label: "Forward",
-          icon: Forward,
-          shortcut: "F",
-          onAction: () => {
-            openCompose({
-              accountId,
-              mode: "forward",
-              replyToId: msgId,
-            }).catch(() => {});
-          },
-        },
-        { label: "", separator: true, onAction: () => {} },
-        {
-          label: "Send Again",
-          icon: Send,
-          onAction: () => {
-            openCompose({
-              accountId,
-              mode: "forward",
-              replyToId: msgId,
-            }).catch(() => {});
-          },
-        },
-        {
-          label: isUnread ? "Mark as Read" : "Mark as Unread",
-          icon: isUnread ? Eye : EyeOff,
-          onAction: () => {
-            if (!mailboxId) return;
-            setFlags(ids, mailboxId, { isSeen: isUnread }).catch(() => {});
-            if (threadId != null) {
-              updateThreadFlags(threadId, { hasUnread: !isUnread }, mailboxId);
-            }
-          },
-        },
-        {
-          label: isFlagged ? "Unpin" : "Pin",
-          icon: isFlagged ? PinOff : Pin,
-          onAction: () => {
-            if (!mailboxId) return;
-            setFlags(ids, mailboxId, { isFlagged: !isFlagged }).catch(() => {});
-            if (threadId != null) {
-              updateThreadFlags(threadId, { isFlagged: !isFlagged }, mailboxId);
-            }
-          },
-        },
-        { label: "", separator: true, onAction: () => {} },
-        {
-          label: "Mark as Spam",
-          icon: ShieldAlert,
-          disabled: !spamMailbox || spamMailbox.id === mailboxId,
-          onAction: () => {
-            if (!mailboxId || !spamMailbox) return;
-            moveMessages(ids, mailboxId, spamMailbox.id).catch(() => {});
-          },
-        },
-        {
-          label: "Archive",
-          icon: Archive,
-          shortcut: "E",
-          disabled: !archiveTarget || archiveTarget.id === mailboxId,
-          onAction: () => {
-            if (!mailboxId || !archiveTarget) return;
-            const mbId = mailboxId;
-            if (threadId != null) {
-              removeThreadOptimistically(threadId, () => archiveMessages(ids, mbId), "archive");
-            } else {
-              archiveMessages(ids, mbId).catch(() => {});
-            }
-          },
-        },
-        { label: "", separator: true, onAction: () => {} },
-        {
-          label: "Category",
-          icon: SlidersHorizontal,
-          onAction: () => {},
-          children: categoryChildren,
-        },
-        {
-          label: "Tag",
-          icon: TagIcon,
-          onAction: () => {},
-          children: tagChildren,
-        },
-        ...(contextRequest
-          ? ([
-              { label: "", separator: true, onAction: () => {} },
-              {
-                // An rpid for this email, for handing it to the user's agent.
-                label: "Copy context",
-                icon: Copy,
-                onAction: () => {
-                  copyContext(contextRequest)
-                    .then((rpid) => showToast({ title: rpid ? `Copied ${rpid}` : "Copied context", severity: "success" }))
-                    .catch(() => showToast({ title: "Could not copy context", severity: "error" }));
-                },
-              },
-            ] as ContextMenuItem[])
-          : []),
-        // Delete — opt-in via Settings → Messages → Deleting → "Enable Delete".
-        // Read live so toggling the setting takes effect on the next right-click.
-        ...(uiStore.get("app_prefs", "rp:emailEnableDelete") === "1"
-          ? ([
-              { label: "", separator: true, onAction: () => {} },
-              {
-                label: "Delete",
-                icon: Trash2,
-                danger: true,
-                onAction: () => {
-                  if (!mailboxId) return;
-                  const mbId = mailboxId;
-                  confirm({
-                    title: "Delete email?",
-                    description: `Permanently delete ${ids.length > 1 ? `${ids.length} messages` : "this message"}? This cannot be undone.`,
-                    confirmLabel: "Delete",
-                    variant: "danger",
-                  }).then((ok) => {
-                    if (!ok) return;
-                    if (threadId != null) {
-                      removeThreadOptimistically(threadId, () => deleteMessages(ids, mbId), "delete");
-                    } else {
-                      deleteMessages(ids, mbId).catch(() => {});
-                    }
-                  });
-                },
-              },
-            ] as ContextMenuItem[])
-          : []),
-      ];
-    },
-    [mailboxes, accountTags, setFlags, moveMessages, archiveMessages, tagMessages, untagMessages, loadThreads, updateThreadFlags, confirm, deleteMessages, removeThreadOptimistically, showToast],
-  );
-
-  // ── Context menu (MessageRow — search results) ──────────────────
-  const handleContextMenu = useCallback(
-    (msg: Message, e: React.MouseEvent) => {
-      e.preventDefault();
-      const posX = e.clientX;
-      const posY = e.clientY;
-      const cat = (msg as { category?: string | null }).category ?? null;
-      tagsForMessages([msg.id])
-        .then((map) => {
-          const assigned = new Set((map[msg.id] ?? []).map((t) => t.id));
-          setCtxMenu({
-            x: posX,
-            y: posY,
-            items: buildContextMenuItems(selectedMailboxId, selectedAccountId, msg.id, !msg.isSeen, undefined, undefined, undefined, cat, assigned, messageContext(msg, decodeMimeHeader(msg.subject))),
-          });
-        })
-        .catch(() => {
-          setCtxMenu({
-            x: posX,
-            y: posY,
-            items: buildContextMenuItems(selectedMailboxId, selectedAccountId, msg.id, !msg.isSeen, undefined, undefined, undefined, cat, new Set(), messageContext(msg, decodeMimeHeader(msg.subject))),
-          });
-        });
-    },
-    [buildContextMenuItems, tagsForMessages, selectedMailboxId, selectedAccountId],
-  );
-
-  // ── Context menu (ThreadRow — main list) ────────────────────────
-  const handleThreadContextMenu = useCallback(
-    (thread: Thread, e: React.MouseEvent) => {
-      e.preventDefault();
-      // Project-email views have no global mailbox; fall back to the thread's own.
-      const mbId = selectedMailboxId ?? thread.mailboxId;
-      if (!mbId) return;
-      const posX = e.clientX;
-      const posY = e.clientY;
-
-      // Fetch all messages in thread for reply/forward and bulk actions
-      callEmail<Message[]>("listMessages", {
-        mailboxId: mbId,
-        threadId: thread.id,
-        limit: 200,
-      })
-        .then(async (messages) => {
-          if (messages.length === 0) return;
-          const latest = messages[messages.length - 1];
-          const allIds = messages.map((m) => m.id);
-          const cat = (latest as { category?: string | null }).category ?? null;
-          // Union of tags across the thread's messages → checkmark state.
-          const assigned = new Set<number>();
-          try {
-            const map = await tagsForMessages(allIds);
-            for (const tags of Object.values(map)) {
-              for (const t of tags) assigned.add(t.id);
-            }
-          } catch {
-            // best-effort: show the menu with no tag checkmarks
-          }
-          setCtxMenu({
-            x: posX,
-            y: posY,
-            items: buildContextMenuItems(mbId, latest.accountId, latest.id, thread.hasUnread, allIds, thread.isFlagged, thread.id, cat, assigned, threadContext(thread, thread.subject || "(no subject)")),
-          });
-        })
-        .catch(() => {});
-    },
-    [selectedMailboxId, buildContextMenuItems, tagsForMessages],
-  );
-
   // Infinite scroll — load more threads when near bottom
   const tryLoadMore = useCallback(() => {
     if (!selectedMailboxId || searchActive || loadingMoreRef.current) return;
@@ -840,6 +376,7 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
     <div className="comp-email-message-list flex flex-col h-full">
       {/* Search bar — matches viewer action bar h-10 */}
       <div className="comp-email-message-list__search shrink-0 flex items-center gap-2 px-2.5 h-8 border-b-[0.5px] border-border">
+        {!overrideThreads && <EmailLayoutToggle />}
         <div className="comp-email-message-list__search-box flex items-center gap-2 flex-1">
           <Search size={13} className="shrink-0 opacity-40" />
           <input
@@ -934,7 +471,7 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
                       isActive={selectedMessageId === msg.id}
                       isChecked={selectedIds.has(msg.id)}
                       onClick={() => { setSelectedIds(new Set()); setSelectedMessageId(msg.id); }}
-                      onContextMenu={(e) => handleContextMenu(msg, e)}
+                      onContextMenu={(e) => rowMenu.openMessageMenu(msg, e)}
                     />
                   </div>
                 );
@@ -988,7 +525,7 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
                       isActive={selectedThreadId === thread.id}
                       removing={removingIds.has(thread.id)}
                       onClick={() => handleThreadClick(thread)}
-                      onContextMenu={(e) => handleThreadContextMenu(thread, e)}
+                      onContextMenu={(e) => rowMenu.openThreadMenu(thread, e)}
                     />
                   </div>
                 );
@@ -998,7 +535,7 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
         )}
       </div>
 
-      <ContextMenu state={ctxMenu} onClose={() => setCtxMenu(null)} />
+      <ContextMenu state={rowMenu.state} onClose={rowMenu.close} />
     </div>
   );
 }

@@ -4,7 +4,7 @@
 // they were.
 import { useCallback } from "react";
 import { useSetAtom } from "jotai";
-import { composeModeAtom, composeOpenAtom, composeReplyToIdAtom } from "../stores/emailAtoms";
+import { composeModeAtom, composeOpenAtom, composeReplyToIdAtom, composeToAtom } from "../stores/emailAtoms";
 
 export type ComposeMode = "new" | "reply" | "replyAll" | "forward";
 
@@ -12,12 +12,14 @@ export function useOpenCompose() {
   const setOpen = useSetAtom(composeOpenAtom);
   const setMode = useSetAtom(composeModeAtom);
   const setReplyToId = useSetAtom(composeReplyToIdAtom);
+  const setTo = useSetAtom(composeToAtom);
   return useCallback(
-    async (args: { accountId?: number | null; mode: ComposeMode; replyToId: number | null }) => {
+    async (args: { accountId?: number | null; mode: ComposeMode; replyToId: number | null; to?: string[] }) => {
       setMode(args.mode);
       setReplyToId(args.replyToId);
+      setTo(args.to ?? []);
       setOpen(true);
     },
-    [setOpen, setMode, setReplyToId],
+    [setOpen, setMode, setReplyToId, setTo],
   );
 }

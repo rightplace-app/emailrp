@@ -11,6 +11,7 @@ import {
   composeModeAtom,
   composeOpenAtom,
   composeReplyToIdAtom,
+  composeToAtom,
   connectionStatusAtom,
   selectedAccountIdAtom,
   selectedMailboxIdAtom,
@@ -28,6 +29,7 @@ export function useMailPatches(): void {
   const setComposeOpen = useSetAtom(composeOpenAtom);
   const setComposeMode = useSetAtom(composeModeAtom);
   const setComposeReplyToId = useSetAtom(composeReplyToIdAtom);
+  const setComposeTo = useSetAtom(composeToAtom);
   const mailboxRef = useRef(mailboxId);
   mailboxRef.current = mailboxId;
   const accountRef = useRef(accountId);
@@ -98,6 +100,7 @@ export function useMailPatches(): void {
         const mode = payload.mode;
         setComposeMode(mode === "reply" || mode === "replyAll" || mode === "forward" ? mode : "new");
         setComposeReplyToId(typeof payload.replyToId === "number" ? payload.replyToId : null);
+        setComposeTo([]);
         setComposeOpen(true);
       },
     );
@@ -105,5 +108,5 @@ export function useMailPatches(): void {
       void off.then((fn) => fn());
       void offCompose.then((fn) => fn());
     };
-  }, [setSyncProgress, setConnectionStatus, setComposeOpen, setComposeMode, setComposeReplyToId]);
+  }, [setSyncProgress, setConnectionStatus, setComposeOpen, setComposeMode, setComposeReplyToId, setComposeTo]);
 }

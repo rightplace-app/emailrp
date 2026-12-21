@@ -4,10 +4,10 @@
 // no global /messages route, no RightPlace sign-in gate, no account list;
 // Settings and Agent are the host's Resource tabs; compose opens in the page.
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { useResize, ResizeHandle } from "@rightplace/ui";
-import { Pencil, AlertTriangle, Loader2, ArrowLeft } from "lucide-react";
+import { Pencil, AlertTriangle, Loader2, ArrowLeft, X } from "lucide-react";
 import { useEmailStore } from "./stores/emailStore";
 
 import {
@@ -17,9 +17,13 @@ import {
   emailOverviewActiveAtom,
   emailErrorsActiveAtom,
   emailListWidthAtom,
+  emailLayoutAtom,
+  emailTablePaneWidthAtom,
 } from "./stores/emailAtoms";
 import EmailMessageList from "./EmailMessageList";
 import EmailMessageViewer from "./EmailMessageViewer";
+// Loaded when the table is first shown.
+const EmailTableView = lazy(() => import("./EmailTableView"));
 // Loaded when Overview opens: its charts (recharts) need not load with the page.
 const EmailOverviewPanel = lazy(() => import("./EmailOverviewPanel"));
 import ShortcutHelpModal from "./components/ShortcutHelpModal";
@@ -36,6 +40,8 @@ import EmailErrorsPanel from "./EmailErrorsPanel";
 
 /** Space the message body needs beside the list before the page goes narrow. */
 const NARROW_READING_MIN = 380;
+/** Width the table keeps beside an open message. */
+const TABLE_MIN = 420;
 
 export default function MessagesPage() {
   const openCompose = useOpenCompose();
@@ -73,6 +79,18 @@ export default function MessagesPage() {
     onResizeEnd: setEmailListWidth,
   });
 
+  // Table view: the table fills the page; an open message sits beside it.
+  const tableView = useAtomValue(emailLayoutAtom) === "table";
+  const [paneWidth, setPaneWidth] = useAtom(emailTablePaneWidthAtom);
+  const { size: tablePaneWidth, handleProps: paneHandleProps } = useResize({
+    defaultSize: paneWidth,
+    min: NARROW_READING_MIN,
+    max: 1100,
+    edge: "left",
+    onResizeEnd: setPaneWidth,
+  });
+  const listMin = tableView ? TABLE_MIN : listWidth;
+
   // Narrow page (owner, 2026-12-16, like RSS): one panel at a time. The list
   // fills the page; opening a message shows its body with Back above it.
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -85,13 +103,14 @@ export default function MessagesPage() {
     const check = () => {
       const width = el.offsetWidth;
       // A hidden tab has no layout; keep its mode until it is shown again.
-      if (width > 0) setNarrow(width < mailboxColumnWidth + listWidth + NARROW_READING_MIN);
+      if (width > 0) setNarrow(width < mailboxColumnWidth + listMin + NARROW_READING_MIN);
     };
     check();
     const observer = new ResizeObserver(check);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [mailboxColumnWidth, listWidth]);
+  }, [mailboxColumnWidth, listMin]);
+  const openReading = useCallback(() => setReadingOpen(true), []);
   // A message picked in the list opens it; a cleared selection returns to the list.
   const lastThreadRef = useRef(selectedThreadId);
   useEffect(() => {
@@ -99,6 +118,12 @@ export default function MessagesPage() {
     lastThreadRef.current = selectedThreadId;
     setReadingOpen(selectedThreadId != null);
   }, [selectedThreadId]);
+
+  const table = (
+    <Suspense fallback={<div className="page-messages__table-loading h-full" />}>
+      <EmailTableView onOpen={openReading} />
+    </Suspense>
+  );
 
   async function handleCompose() {
     if (!selectedAccountId) return;
@@ -162,13 +187,13 @@ export default function MessagesPage() {
             <>
               <div
                 className="page-messages__narrow-list flex-1 min-w-0"
-                onClick={(e) => {
+                onClick={tableView ? undefined : (e) => {
                   // A click on a message row opens it, also the one already selected.
                   const row = (e.target as HTMLElement).closest("[data-rp-type='email.thread'], [data-rp-type='email.message']");
                   if (row && !(e.metaKey || e.ctrlKey || e.shiftKey)) requestAnimationFrame(() => setReadingOpen(true));
                 }}
               >
-                <EmailMessageList />
+                {tableView ? table : <EmailMessageList />}
               </div>
               <button
                 onClick={handleCompose}
@@ -178,6 +203,44 @@ export default function MessagesPage() {
                 <Pencil size={16} />
               </button>
             </>
+          )}
+        </>
+      ) : tableView ? (
+        <>
+          <div className="page-messages__table relative flex-1 min-w-0">
+            {table}
+            <button
+              onClick={handleCompose}
+              className="page-messages__compose absolute bottom-12 right-5 z-40 flex items-center justify-center w-10 h-10 rounded-full bg-primary text-primary-foreground shadow-lg hover:opacity-90"
+              title="Compose"
+            >
+              <Pencil size={16} />
+            </button>
+          </div>
+          {readingOpen && selectedThreadId != null && (
+            <div
+              className="page-messages__table-pane relative flex shrink-0 flex-col border-l-[0.5px] border-border"
+              style={{ width: tablePaneWidth, maxWidth: `calc(100% - ${mailboxColumnWidth + TABLE_MIN}px)` }}
+            >
+              <ResizeHandle
+                edge="left"
+                {...paneHandleProps}
+                className="absolute top-0 -left-1.5 z-50 h-full w-[12px] cursor-col-resize outline-none"
+              />
+              {/* Over the end of the viewer's subject line. */}
+              <button
+                type="button"
+                onClick={() => setReadingOpen(false)}
+                className="page-messages__table-pane-close absolute right-2 top-0.5 z-40 flex size-6 items-center justify-center rounded bg-background hover:bg-muted"
+                aria-label="Close message"
+                title="Close message"
+              >
+                <X size={14} />
+              </button>
+              <div className="page-messages__table-pane-viewer min-h-0 min-w-0 flex-1">
+                <EmailMessageViewer />
+              </div>
+            </div>
           )}
         </>
       ) : (

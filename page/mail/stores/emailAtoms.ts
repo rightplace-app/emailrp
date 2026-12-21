@@ -140,6 +140,9 @@ export const composeModeAtom = atom<"new" | "reply" | "replyAll" | "forward">(
 /** ID of the message being replied to / forwarded */
 export const composeReplyToIdAtom = atom<number | null>(null);
 
+/** Recipients a new message starts with (writing to a sender) */
+export const composeToAtom = atom<string[]>([]);
+
 /** Current search query */
 export const searchQueryAtom = atom("");
 
@@ -229,18 +232,43 @@ export const idleStatusAtom = atom<
 
 const EMAILLIST_WIDTH_KEY = "rp:emailListWidth";
 
-const _emailListWidthBase = atom<number>(
-  (() => {
-    const v = uiStore.get("app_prefs", EMAILLIST_WIDTH_KEY);
-    const n = Number(v);
-    return Number.isFinite(n) && n >= 260 ? n : 340;
-  })()
-);
+/** A stored number pref, read when first used: this module is loaded before the
+ *  page's preferences are (mount.tsx `loadPreferences`). */
+function readNumberPref(key: string, min: number, fallback: number): number {
+  const n = Number(uiStore.get("app_prefs", key));
+  return Number.isFinite(n) && n >= min ? n : fallback;
+}
+
+const _emailListWidthBase = atom<number | null>(null);
 export const emailListWidthAtom = atom(
-  (get) => get(_emailListWidthBase),
+  (get) => get(_emailListWidthBase) ?? readNumberPref(EMAILLIST_WIDTH_KEY, 260, 340),
   (_get, set, value: number) => {
     uiStore.set("app_prefs", EMAILLIST_WIDTH_KEY, String(value));
     set(_emailListWidthBase, value);
+  }
+);
+
+/** How the mailbox is shown: the reading list, or the table. */
+export type EmailLayout = "list" | "table";
+
+const LAYOUT_KEY = "rp:emailLayout";
+const _emailLayoutBase = atom<EmailLayout | null>(null);
+export const emailLayoutAtom = atom(
+  (get): EmailLayout => get(_emailLayoutBase) ?? (uiStore.get("app_prefs", LAYOUT_KEY) === "table" ? "table" : "list"),
+  (_get, set, value: EmailLayout) => {
+    uiStore.set("app_prefs", LAYOUT_KEY, value);
+    set(_emailLayoutBase, value);
+  }
+);
+
+/** Width of the message pane beside the table. */
+const TABLE_PANE_WIDTH_KEY = "rp:emailTablePaneWidth";
+const _tablePaneWidthBase = atom<number | null>(null);
+export const emailTablePaneWidthAtom = atom(
+  (get) => get(_tablePaneWidthBase) ?? readNumberPref(TABLE_PANE_WIDTH_KEY, 380, 520),
+  (_get, set, value: number) => {
+    uiStore.set("app_prefs", TABLE_PANE_WIDTH_KEY, String(value));
+    set(_tablePaneWidthBase, value);
   }
 );
 

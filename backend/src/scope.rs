@@ -15,7 +15,7 @@ use rp_applet_guest::{Ctx, MethodError};
 use serde_json::{json, Value};
 
 /// Verbs that never touch one account's mail.
-const UNSCOPED: &[&str] = &["extractKnowledge", "health", "getResourceContext", "listViews"];
+const UNSCOPED: &[&str] = &["extractKnowledge", "health", "getResourceContext", "listViews", "listTableColumns", "saveTableColumn", "deleteTableColumn"];
 
 /// Verbs that connect a new account. They run before the account is listed in
 /// the Resource's config, so they pass with no account check.

@@ -1,0 +1,16 @@
+/* SmartTable's toolbar buttons are `hidden` until its toolbar is 640px wide.
+   This page's own `.hidden` comes later in the cascade than SmartTable's
+   container rule and kept them hidden at every width. */
+@container toolbar (min-width: 640px) {
+  .comp-email-table .smart-table__toolbar-btn { display: inline-flex; }
+}
+/* The view tabs scroll sideways; WebKit keeps a scrollbar track under them even when they fit. */
+.comp-email-table .overflow-x-auto.overflow-y-hidden { scrollbar-width: none; }
+.comp-email-table .overflow-x-auto.overflow-y-hidden::-webkit-scrollbar { display: none; }
+/* The open conversation. SmartTable paints its cells, so the row's own background would not show. */
+.comp-email-table__row--open td:not(.bg-selection) { background-color: color-mix(in srgb, var(--primary) 8%, var(--card)); }
+/* Shown while the subject is hovered, like the Task Applet's table. */
+.comp-email-table__open { flex: none; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); font-weight: 400; line-height: 1.5; cursor: pointer; visibility: hidden; }
+.comp-email-table__open:hover { background: color-mix(in srgb, var(--foreground) 8%, var(--background)); }
+.comp-email-table td:hover .comp-email-table__open { visibility: visible; }
+.comp-email-table__open--floating { position: absolute; right: 0; top: 50%; transform: translateY(-50%); box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 12%, transparent); }
