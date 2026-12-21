@@ -36,7 +36,7 @@ Don't dump bodies in a listing — surface metadata only.
 
 ## Act on mail (triage)
 
-- **Search:** `@rightplace/email.search` with `{ query, mailboxId?, limit? }` → matching message rows (FTS over subject/body/participants). Omit `mailboxId` to search the whole account.
+- **Search:** `@rightplace/email.search` with `{ query, mailboxId?, limit? }` → matching message rows (FTS over subject/body/participants). Omit `mailboxId` to search the whole account. Each word is matched literally and all words must match (no operators, no `*`, no typo tolerance; English words match their stem). Results are best match first. For Gmail's own search syntax or mail not yet synced, use `@rightplace/email.searchServer` with `{ mailboxId, query }`.
 - **Mark read / star:** `@rightplace/email.setFlags` with `{ input: { messageIds:[…], mailboxId, isSeen?, isFlagged?, isAnswered? } }` — omit a flag to leave it unchanged. Write-tier.
 - **Archive / move:** `@rightplace/email.move` with `{ input: { messageIds:[…], fromMailboxId, toMailboxId } }` (resolve folder ids via listMailboxes). Write-tier.
 - **Attachments (metadata):** `@rightplace/email.getAttachments` with `{ messageId }` → `{ id, filename, mimeType, size }[]` (no bytes).

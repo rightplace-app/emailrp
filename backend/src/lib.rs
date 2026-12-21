@@ -400,13 +400,29 @@ fn get_thread(ctx: &Ctx, params: Value) -> R {
 
 fn search_body(ctx: &Ctx, params: Value) -> R {
     let limit = js_number(int_or(&params, "limit", SEARCH_DEFAULT_LIMIT));
-    let (query, account) = (field(&params, "query"), field(&params, "accountId"));
+    let Some(query) = literal_fts_query(params.get("query").and_then(Value::as_str).unwrap_or("")) else {
+        return Ok(Value::Array(Vec::new()));
+    };
+    let (query, account) = (Value::String(query), field(&params, "accountId"));
     let rows = if !field(&params, "mailboxId").is_null() {
         db::query(ctx, SQL_SEARCH_WITH_MAILBOX, vec![query, account, field(&params, "mailboxId"), limit])?
     } else {
         db::query(ctx, SQL_SEARCH_NO_MAILBOX, vec![query, account, limit])?
     };
     Ok(rows_mapped(rows, db::map_message))
+}
+
+/// Convert free-form input into literal FTS5 terms, as Core's
+/// `store::fts::literal_fts_query` does: each whitespace-separated word is
+/// quoted (embedded quotes doubled) and the words are joined with AND, so
+/// punctuation such as a hyphen searches the typed text instead of being
+/// parsed as a column qualifier or operator. Blank input matches nothing.
+fn literal_fts_query(query: &str) -> Option<String> {
+    let terms = query
+        .split_whitespace()
+        .map(|term| format!("\"{}\"", term.replace('"', "\"\"")))
+        .collect::<Vec<_>>();
+    (!terms.is_empty()).then(|| terms.join(" AND "))
 }
 
 // ── accounts, mailboxes, contacts, drafts, views, attachments ─────────────

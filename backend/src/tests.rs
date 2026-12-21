@@ -248,3 +248,22 @@ fn page_forwarders_drop_the_selection() {
     assert_eq!(forwarded, serde_json::json!({ "active": true }));
     assert_eq!(super::without_identity(serde_json::Value::Null), serde_json::Value::Null);
 }
+
+#[test]
+fn search_terms_are_literal_fts_words() {
+    assert_eq!(literal_fts_query("e-mail").as_deref(), Some("\"e-mail\""));
+    assert_eq!(literal_fts_query("  wizz*  air ").as_deref(), Some("\"wizz*\" AND \"air\""));
+    assert_eq!(literal_fts_query("say \"hi\"").as_deref(), Some("\"say\" AND \"\"\"hi\"\"\""));
+    assert_eq!(literal_fts_query("   "), None);
+}
+
+#[test]
+fn a_blank_search_returns_nothing_without_a_query() {
+    let (out, calls) = run_bound("search", json!({ "accountId": 7, "query": "  " }), |op, params| match op {
+        "resource.getConfig" => Ok(json!({ "emailAddresses": ["me@example.com"] })),
+        "mail.dbQuery" if is_account_lookup(params) => Ok(json!({ "rows": [{ "id": 7 }] })),
+        _ => Ok(json!({ "rows": [] })),
+    });
+    assert_eq!(out.unwrap(), json!([]));
+    assert!(calls.iter().all(|c| !sql_of(c).contains("message_fts")));
+}

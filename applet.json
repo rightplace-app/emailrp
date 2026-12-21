@@ -2071,7 +2071,7 @@
       "category": "messages",
       "permission": "email:read",
       "defaultEnabled": true,
-      "description": "Full-text search messages in an account (subject + body + participants) via the local FTS index. Pass `mailboxId` to scope to one folder; omit for the whole account. Returns matching message rows, newest first.",
+      "description": "Full-text search messages in an account (subject + body + participants) via the local FTS index. Pass `mailboxId` to scope to one folder; omit for the whole account. Each word is matched literally (no search operators; punctuation such as a hyphen is part of the word) and every word must match. English words also match their stem (`invoices` finds `invoice`); there is no typo tolerance or partial-word match. Returns matching message rows, best match first.",
       "handler": "backend",
       "scope": "global",
       "paramsSchema": {
