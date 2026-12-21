@@ -276,6 +276,11 @@ interface EmailStore {
     options?: { force?: boolean },
   ) => Promise<void>;
   loadMoreThreads: (mailboxId: number, limit?: number) => Promise<void>;
+  /** Load the list preview of threads whose latest message has no body yet:
+   *  downloads that message's readable body (as opening it would; the server's
+   *  read flag is unchanged) and puts its excerpt on the thread row. One
+   *  message at a time, so an explicit open always has a free body fetch. */
+  prefetchSnippets: (mailboxId: number, threadIds: number[]) => Promise<void>;
   /** Active smart-category filter (Spark-style). Applied to every thread load
    *  so background sync reloads stay filtered. "all" = no filter. */
   categoryFilter: "all" | "person" | "notification" | "newsletter";
@@ -641,6 +646,37 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       throw error;
     } finally {
       if (finishThreadLoad(mailboxId) === 0) get()._setLoading(`threads_${mailboxId}`, false);
+    }
+  },
+
+  prefetchSnippets: async (mailboxId, threadIds) => {
+    for (const threadId of threadIds) {
+      const messages = await callEmail<Message[]>("listMessages", { mailboxId, threadId, limit: 200 });
+      const latest = messages.reduce<Message | null>(
+        (best, m) => (best == null || (m.date ?? "") > (best.date ?? "") ? m : best),
+        null,
+      );
+      if (!latest || latest.bodyFetched) continue;
+      try {
+        await get().fetchBody(latest.id, mailboxId, 0);
+      } catch (err) {
+        console.warn("[email] preview body fetch failed for message", latest.id, err);
+        continue;
+      }
+      const updated = await get().getMessage(latest.id);
+      if (!updated?.snippet) continue;
+      set((s) => {
+        const existing = s.threads[mailboxId];
+        if (!existing) return s;
+        return {
+          threads: {
+            ...s.threads,
+            [mailboxId]: existing.map((t) =>
+              t.id === threadId ? { ...t, snippet: updated.snippet, snippetStale: false } : t,
+            ),
+          },
+        };
+      });
     }
   },
 
