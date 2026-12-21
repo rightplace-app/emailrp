@@ -5,7 +5,7 @@ import { invoke } from "./lib/host";
 import { callEmail } from "./lib/emailMethods";
 import { ctxAttrs } from "./lib/contextAnchor";
 import { inertHtmlText } from "./lib/inertHtml";
-import { Search, RefreshCw, Paperclip, Reply, Forward, Send, EyeOff, Eye, Pin, PinOff, Archive, ShieldAlert, Tag as TagIcon, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Search, RefreshCw, Paperclip, Reply, Forward, Send, EyeOff, Eye, Pin, PinOff, Archive, ShieldAlert, Tag as TagIcon, SlidersHorizontal, Trash2, Copy } from "lucide-react";
 import {
   ContextMenu,
   type ContextMenuState,
@@ -39,6 +39,7 @@ import {
 import { useEmailShortcuts } from "./hooks/useEmailShortcuts";
 import BulkActionBar from "./components/BulkActionBar";
 import { useOpenCompose } from "./hooks/useOpenCompose";
+import { copyContext, messageContext, threadContext, type ContextRequest } from "./lib/copyContext";
 
 // ── Helpers ────────────────────────────────────────────────────────
 
@@ -459,6 +460,7 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
       threadId?: number,
       currentCategory?: string | null,
       assignedTagIds?: Set<number>,
+      contextRequest?: ContextRequest,
     ): ContextMenuItem[] => {
       const ids = msgIds ?? [msgId];
       // Mailbox list for the thread's account (project views have no global
@@ -609,6 +611,21 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
           onAction: () => {},
           children: tagChildren,
         },
+        ...(contextRequest
+          ? ([
+              { label: "", separator: true, onAction: () => {} },
+              {
+                // An rpid for this email, for handing it to the user's agent.
+                label: "Copy context",
+                icon: Copy,
+                onAction: () => {
+                  copyContext(contextRequest)
+                    .then((rpid) => showToast({ title: rpid ? `Copied ${rpid}` : "Copied context", severity: "success" }))
+                    .catch(() => showToast({ title: "Could not copy context", severity: "error" }));
+                },
+              },
+            ] as ContextMenuItem[])
+          : []),
         // Delete — opt-in via Settings → Messages → Deleting → "Enable Delete".
         // Read live so toggling the setting takes effect on the next right-click.
         ...(uiStore.get("app_prefs", "rp:emailEnableDelete") === "1"
@@ -640,7 +657,7 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
           : []),
       ];
     },
-    [mailboxes, accountTags, setFlags, moveMessages, archiveMessages, tagMessages, untagMessages, loadThreads, updateThreadFlags, confirm, deleteMessages, removeThreadOptimistically],
+    [mailboxes, accountTags, setFlags, moveMessages, archiveMessages, tagMessages, untagMessages, loadThreads, updateThreadFlags, confirm, deleteMessages, removeThreadOptimistically, showToast],
   );
 
   // ── Context menu (MessageRow — search results) ──────────────────
@@ -656,14 +673,14 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
           setCtxMenu({
             x: posX,
             y: posY,
-            items: buildContextMenuItems(selectedMailboxId, selectedAccountId, msg.id, !msg.isSeen, undefined, undefined, undefined, cat, assigned),
+            items: buildContextMenuItems(selectedMailboxId, selectedAccountId, msg.id, !msg.isSeen, undefined, undefined, undefined, cat, assigned, messageContext(msg, decodeMimeHeader(msg.subject))),
           });
         })
         .catch(() => {
           setCtxMenu({
             x: posX,
             y: posY,
-            items: buildContextMenuItems(selectedMailboxId, selectedAccountId, msg.id, !msg.isSeen, undefined, undefined, undefined, cat, new Set()),
+            items: buildContextMenuItems(selectedMailboxId, selectedAccountId, msg.id, !msg.isSeen, undefined, undefined, undefined, cat, new Set(), messageContext(msg, decodeMimeHeader(msg.subject))),
           });
         });
     },
@@ -704,7 +721,7 @@ export default function EmailMessageList({ overrideThreads }: { overrideThreads?
           setCtxMenu({
             x: posX,
             y: posY,
-            items: buildContextMenuItems(mbId, latest.accountId, latest.id, thread.hasUnread, allIds, thread.isFlagged, thread.id, cat, assigned),
+            items: buildContextMenuItems(mbId, latest.accountId, latest.id, thread.hasUnread, allIds, thread.isFlagged, thread.id, cat, assigned, threadContext(thread, thread.subject || "(no subject)")),
           });
         })
         .catch(() => {});

@@ -11,11 +11,11 @@
 // it. One Email Applet holds several accounts.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
-import { RefreshCw, ChevronRight, BarChart3, Settings, AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { RefreshCw, ChevronRight, BarChart3, Settings, AlertTriangle, Plus, Trash2, Copy } from "lucide-react";
 import { useAccountErrors } from "./hooks/useEmailSyncFooter";
 import { mailboxOrderVersionAtom, moveIds, sortMailboxes, writeMailboxOrder } from "./lib/mailboxOrder";
 import { useSetAtom } from "jotai";
-import { ContextMenu, ScrollArea, type ContextMenuItem, type ContextMenuState } from "@rightplace/ui";
+import { ContextMenu, ScrollArea, useToast, type ContextMenuItem, type ContextMenuState } from "@rightplace/ui";
 import { useSidebarHost, type SidebarAction } from "@rightplace/applet-sdk/v2";
 import { EditAccountModal } from "../settings/EditAccountModal";
 import { useEmailStore, type Account, type Mailbox } from "./stores/emailStore";
@@ -30,6 +30,7 @@ import { getMailboxIcon, getMailboxDisplayName } from "./lib/mailboxIcons";
 import { emailCtx } from "./lib/host";
 import { useEmailAppletActions } from "./lib/appletActions";
 import { buildEmailSidebarModel, parseItemId, TREE_ID } from "./lib/email-host-sidebar";
+import { accountContext, copyContext, mailboxContext, type ContextRequest } from "./lib/copyContext";
 
 /** Width of the in-page mailbox column. */
 export const MAILBOX_COLUMN_WIDTH = 220;
@@ -139,8 +140,16 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
     setSelectedMailboxId(mailboxId);
   }
 
+  const showToast = useToast();
+  const copy = useCallback((input: ContextRequest) => {
+    copyContext(input)
+      .then((rpid) => showToast({ title: rpid ? `Copied ${rpid}` : "Copied context", severity: "success" }))
+      .catch(() => showToast({ title: "Could not copy context", severity: "error" }));
+  }, [showToast]);
+
   const buildAccountMenu = useCallback((account: Account): ContextMenuItem[] => [
     { label: "Account settings", icon: Settings, onAction: () => setSettingsAccount(account) },
+    { label: "Copy context", icon: Copy, onAction: () => copy(accountContext(account)) },
     { label: "", separator: true, onAction: () => {} },
     {
       label: "Remove from this Applet",
@@ -148,7 +157,15 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
       danger: true,
       onAction: () => { void actions?.removeFromApplet(account); },
     },
-  ], [actions]);
+  ], [actions, copy]);
+
+  const buildMailboxMenu = useCallback((account: Account, mb: Mailbox): ContextMenuItem[] => [
+    {
+      label: "Copy context",
+      icon: Copy,
+      onAction: () => copy(mailboxContext(account, mb, getMailboxDisplayName(mb.name, mb.path))),
+    },
+  ], [copy]);
 
   // ── Order (owner, 2026-12-16: accounts and mailboxes are reordered by dragging) ──
   const orderVersion = useAtomValue(mailboxOrderVersionAtom);
@@ -254,9 +271,15 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
       }
       case "contextMenu": {
         const target = action.id ? parseItemId(action.id) : null;
-        if (target?.kind !== "account") return;
+        if (target?.kind !== "account" && target?.kind !== "mailbox") return;
         const account = accounts.find((a) => a.id === target.accountId);
-        if (account) host.presentMenu(action.token, buildAccountMenu(account));
+        if (!account) return;
+        if (target.kind === "account") {
+          host.presentMenu(action.token, buildAccountMenu(account));
+        } else {
+          const mb = (mailboxes[account.id] ?? []).find((m) => m.id === target.mailboxId);
+          if (mb) host.presentMenu(action.token, buildMailboxMenu(account, mb));
+        }
         return;
       }
       default:
@@ -428,6 +451,10 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
                             <button
                               key={mb.id}
                               onClick={() => handleMailboxClick(account.id, mb.id)}
+                              onContextMenu={(e) => {
+                                e.preventDefault();
+                                setMenu({ x: e.clientX, y: e.clientY, items: buildMailboxMenu(account, mb) });
+                              }}
                               draggable
                               onDragStart={(e) => {
                                 setDrag({ kind: "mailbox", accountId: account.id, id: mb.id });
