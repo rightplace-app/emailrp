@@ -112,3 +112,10 @@ export async function copyContext(input: ContextRequest): Promise<string | null>
   await sdk.clipboard.write(rpid ? contextLine(input.title, rpid) : contextText(input));
   return rpid;
 }
+
+/** The `data-rp-context` attribute of a row: the same request as its "Copy context", so dragging
+ *  the row onto Agent Chat (or any context drop target) gives the same rpid. */
+export function contextAttr(req: ContextRequest): { "data-rp-context": string } {
+  const { kind, title, refs, text, ttlSeconds } = req;
+  return { "data-rp-context": JSON.stringify({ kind, title, refs, text, ttlSeconds }) };
+}

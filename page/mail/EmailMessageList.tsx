@@ -39,7 +39,7 @@ import {
 import { useEmailShortcuts } from "./hooks/useEmailShortcuts";
 import BulkActionBar from "./components/BulkActionBar";
 import { useOpenCompose } from "./hooks/useOpenCompose";
-import { copyContext, messageContext, threadContext, type ContextRequest } from "./lib/copyContext";
+import { contextAttr, copyContext, messageContext, threadContext, type ContextRequest } from "./lib/copyContext";
 
 // ── Helpers ────────────────────────────────────────────────────────
 
@@ -960,6 +960,7 @@ function ThreadRow({
   return (
     <button
       {...ctxAttrs({ type: "email.thread", id: String(thread.id), label: subject, source: thread.mailboxId != null ? String(thread.mailboxId) : undefined })}
+      {...contextAttr(threadContext(thread, thread.subject || "(no subject)"))}
       className={`comp-email-message-list__thread-row w-full text-left px-3 py-2.5 border-b-[0.5px] border-border/40 select-none ${
         isActive ? "bg-primary/[0.08]" : "hover:bg-foreground/[0.03]"
       }`}
@@ -1051,6 +1052,7 @@ function MessageRow({
   return (
     <button
       {...ctxAttrs({ type: "email.message", id: String(msg.id), label: subject, source: mailboxId != null ? String(mailboxId) : undefined })}
+      {...contextAttr(messageContext(msg, subject))}
       onClick={onClick}
       onContextMenu={onContextMenu}
       className={`comp-email-message-list__row group w-full text-left flex items-start gap-2 pl-3 pr-3 py-2 border-b-[0.5px] border-border/40 transition-colors ${
