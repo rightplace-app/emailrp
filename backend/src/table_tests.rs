@@ -7,16 +7,23 @@ use rusqlite::{params_from_iter, types::Value as Sql, types::ValueRef, Connectio
 use std::rc::Rc;
 
 const MAIL: &str = "
-CREATE TABLE account (id INTEGER PRIMARY KEY, email TEXT);
+CREATE TABLE account (id INTEGER PRIMARY KEY, email TEXT, display_name TEXT, provider TEXT, auth_method TEXT, is_active INTEGER, auth_status TEXT, created_at TEXT, updated_at TEXT);
 CREATE TABLE mailbox (id INTEGER PRIMARY KEY, account_id INTEGER);
 CREATE TABLE thread (id INTEGER PRIMARY KEY, account_id INTEGER, gmail_thread_id TEXT);
 CREATE TABLE thread_mailbox (thread_id INTEGER, mailbox_id INTEGER, msg_count INTEGER, latest_date TEXT, snippet TEXT, has_unread INTEGER, is_flagged INTEGER, from_name TEXT, from_address TEXT, subject TEXT, PRIMARY KEY(thread_id, mailbox_id));
-CREATE TABLE message (id INTEGER PRIMARY KEY, account_id INTEGER, thread_id INTEGER, message_id TEXT, date TEXT, snippet TEXT, body_fetched INTEGER, has_attachments INTEGER, to_addresses TEXT, category TEXT, cc_addresses TEXT, bcc_addresses TEXT, from_address TEXT, from_name TEXT);
-CREATE TABLE message_mailbox (message_id INTEGER, mailbox_id INTEGER);
+CREATE TABLE message (id INTEGER PRIMARY KEY, account_id INTEGER, thread_id INTEGER, message_id TEXT, date TEXT, snippet TEXT, body_fetched INTEGER, has_attachments INTEGER, to_addresses TEXT, category TEXT, cc_addresses TEXT, bcc_addresses TEXT, from_address TEXT, from_name TEXT, in_reply_to TEXT, \"references\" TEXT, subject TEXT, reply_to TEXT, header_hash TEXT, raw_size INTEGER, gmail_message_id TEXT, gmail_thread_id TEXT, created_at TEXT, updated_at TEXT, category_source TEXT);
+CREATE TABLE message_mailbox (message_id INTEGER, mailbox_id INTEGER, is_seen INTEGER);
 CREATE TABLE tag (id INTEGER PRIMARY KEY, account_id INTEGER, name TEXT, color TEXT);
 CREATE TABLE message_tag (message_id INTEGER, tag_id INTEGER);
 CREATE VIRTUAL TABLE message_fts USING fts5(subject, from_name);
-INSERT INTO account VALUES (1, 'Me@Example.com');
+CREATE TABLE attachment (id INTEGER PRIMARY KEY, message_id INTEGER);
+CREATE TABLE draft (id INTEGER PRIMARY KEY, account_id INTEGER);
+CREATE TABLE draft_attachment (id INTEGER PRIMARY KEY, draft_id INTEGER);
+INSERT INTO account (id, email) VALUES (1, 'Me@Example.com'), (2, 'work@example.org'), (9, 'other@example.net');
+INSERT INTO mailbox VALUES (90, 9);
+INSERT INTO attachment VALUES (1, 100), (2, 900);
+INSERT INTO draft VALUES (5, 1), (6, 9);
+INSERT INTO draft_attachment VALUES (1, NULL), (2, 5), (3, 6);
 INSERT INTO mailbox VALUES (3, 1);
 INSERT INTO thread VALUES (10, 1, 'G10'), (11, 1, NULL), (12, 1, 'G12');
 INSERT INTO thread_mailbox VALUES
@@ -30,7 +37,8 @@ INSERT INTO message (id, account_id, thread_id, message_id, date, snippet, body_
  (120, 1, 12, '<c@x>', '2026-12-09T10:00:00+00:00', 'news', 0, 0, '[\"me@example.com\"]', 'newsletter');
 UPDATE message SET cc_addresses = '[\"boss@example.com\"]', from_address = 'Billing@acme.com', from_name = 'Acme Billing' WHERE id = 100;
 UPDATE message SET from_address = 'me@example.com' WHERE id = 110;
-INSERT INTO message_mailbox VALUES (100, 3), (110, 3), (111, 3), (120, 3);
+INSERT INTO message (id, account_id, thread_id) VALUES (900, 9, 99);
+INSERT INTO message_mailbox (message_id, mailbox_id) VALUES (100, 3), (110, 3), (111, 3), (120, 3);
 INSERT INTO tag VALUES (5, 1, 'Client', NULL);
 INSERT INTO message_tag VALUES (100, 5);
 INSERT INTO message_fts(rowid, subject, from_name) VALUES (100, 'Invoice 100%', 'Acme'), (110, 'Lunch', 'bob'), (120, 'Weekly', NULL);
@@ -70,6 +78,10 @@ fn run(conn: &Connection, sql: &str, params: &Value) -> Result<Vec<Value>, Strin
 }
 
 fn applet() -> Ctx {
+    applet_of(json!(["me@example.com"]))
+}
+
+fn applet_of(addresses: Value) -> Ctx {
     let mail = Connection::open_in_memory().unwrap();
     mail.execute_batch(MAIL).unwrap();
     let own = Connection::open_in_memory().unwrap();
@@ -78,7 +90,9 @@ fn applet() -> Ctx {
         let sql = p["sql"].as_str().unwrap_or("");
         let fail = |e: String| ("failed".to_owned(), e);
         match op {
-            "resource.getConfig" => Ok(json!({ "emailAddresses": ["me@example.com"] })),
+            "resource.getConfig" => Ok(json!({ "emailAddresses": addresses })),
+            "resources.listByType" => Ok(json!([])),
+            "mail.saveAttachment" | "mail.removeDraftAttachment" | "mail.syncMailbox" | "mail.fetchBody" | "mail.connProfiles" => Ok(p.clone()),
             "mail.dbQuery" => run(&mail, sql, &p["params"]).map(|rows| json!({ "rows": rows })).map_err(fail),
             "resourceDb.migrate" => {
                 if run(&own, "SELECT 1 FROM sqlite_master WHERE name = 'cell_values'", &json!([])).unwrap().is_empty() {
@@ -210,4 +224,58 @@ fn a_sender_shows_its_names_counts_and_conversations() {
     assert_eq!(out["recent"], json!([{ "threadId": 10, "date": "2026-12-01T10:00:00+00:00", "subject": "Invoice 100%", "hasUnread": true }]));
     let team = call(&ctx, "getSender", json!({ "mailboxId": 3, "address": "team@example.com" }));
     assert_eq!((team["received"].clone(), team["sent"].clone(), team["lastDate"].clone()), (json!(0), json!(1), Value::Null));
+}
+
+fn refused(ctx: &Ctx, verb: &str, params: Value) {
+    let err = handler(verb).unwrap()(ctx, params.clone()).expect_err(&format!("{verb} {params}"));
+    assert_eq!(err.code.as_deref(), Some(scope::NOT_IN_ACCOUNT), "{verb} {params}: {}", err.message);
+}
+
+#[test]
+fn an_applet_reaches_only_its_own_accounts() {
+    let ctx = applet();
+    refused(&ctx, "get", json!({ "messageId": 900 }));
+    refused(&ctx, "listMessages", json!({ "mailboxId": 90 }));
+    refused(&ctx, "search", json!({ "accountId": 9, "query": "x" }));
+    refused(&ctx, "connProfiles", json!({ "accountId": 9 }));
+    refused(&ctx, "connectGoogle", json!({ "accountId": 9 }));
+    refused(&ctx, "send", json!({ "input": { "to": ["a@b.c"], "subject": "s", "inReplyTo": 900 } }));
+    refused(&ctx, "send", json!({ "input": { "to": ["a@b.c"], "subject": "s", "attachmentIds": [1, 3] } }));
+    refused(&ctx, "saveAttachment", json!({ "attachmentId": 2 }));
+    refused(&ctx, "removeDraftAttachment", json!({ "attachmentId": 3 }));
+    call(&ctx, "saveAttachment", json!({ "attachmentId": 1 }));
+    call(&ctx, "removeDraftAttachment", json!({ "attachmentId": 1 }));
+    // 0 means the caller does not know the mailbox.
+    call(&ctx, "fetchBody", json!({ "messageId": 100, "mailboxId": 0, "uid": 0 }));
+}
+
+#[test]
+fn every_method_that_touches_mail_is_declared_for_an_applet() {
+    let manifest: Value = serde_json::from_str(include_str!("../../applet.json")).unwrap();
+    let global: Vec<&str> = manifest["methods"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|m| m["scope"] == "global")
+        .map(|m| m["name"].as_str().unwrap().trim_start_matches("@rightplace/email."))
+        .collect();
+    assert_eq!(global, [
+        "health", "openCompose", "listDeviceAccounts", "listViews", "testConnectionRaw", "startServices", "setViewActive", "setSyncPaused",
+        "listSignatures", "accountSignatures", "createSignature", "updateSignature", "deleteSignature", "assignSignature", "saveView", "deleteView",
+    ]);
+}
+
+#[test]
+fn an_id_names_the_account_of_an_applet_with_several() {
+    let ctx = applet_of(json!(["me@example.com", "work@example.org"]));
+    let found = call(&ctx, "search", json!({ "mailboxId": 3, "query": "nothing" }));
+    assert_eq!(found, json!([]));
+    let err = handler("search").unwrap()(&ctx, json!({ "query": "nothing" })).unwrap_err();
+    assert_eq!(err.code.as_deref(), Some(scope::ACCOUNT_REQUIRED));
+    refused(&ctx, "search", json!({ "mailboxId": 90, "query": "x" }));
+}
+
+#[test]
+fn an_applet_without_an_account_lists_none() {
+    assert_eq!(call(&applet_of(json!([])), "listAccounts", json!({})), json!([]));
 }

@@ -315,7 +315,7 @@
       "defaultEnabled": true,
       "description": "List threads in a mailbox, optionally filtered to a smart category (person | notification | newsletter). Returns thread summaries ordered by most recent message.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -1008,7 +1008,7 @@
       "defaultEnabled": true,
       "description": "Fetch a single message by id (headers + metadata).",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -1227,7 +1227,7 @@
             "properties": {
               "accountId": {
                 "type": "integer",
-                "description": "Ignored for an Email Applet: its own account is used."
+                "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
               },
               "identityId": {
                 "type": "integer"
@@ -1306,7 +1306,7 @@
         "properties": {
           "accountId": {
             "type": "integer",
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           },
           "mode": {
             "type": "string",
@@ -1349,7 +1349,7 @@
         "properties": {
           "accountId": {
             "type": "integer",
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           }
         },
         "additionalProperties": false
@@ -1380,7 +1380,7 @@
                 "type": "null"
               }
             ],
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           }
         },
         "additionalProperties": false
@@ -1412,7 +1412,7 @@
                 "type": "null"
               }
             ],
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           },
           "days": {
             "anyOf": [
@@ -1442,6 +1442,74 @@
       "permission": "email:read",
       "defaultEnabled": true,
       "description": "List configured email accounts (id, email, displayName, provider, authMethod, isActive). The numeric `id` is the accountId used to send from / scope other email calls — it is a mail.db account, NOT a project resource.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "email": {
+              "type": "string"
+            },
+            "displayName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "provider": {
+              "type": "string"
+            },
+            "authMethod": {
+              "type": "string"
+            },
+            "isActive": {
+              "type": "boolean"
+            },
+            "authStatus": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "email",
+            "displayName",
+            "provider",
+            "authMethod",
+            "isActive",
+            "authStatus",
+            "createdAt",
+            "updatedAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.listDeviceAccounts",
+      "category": "mailboxes",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Every email account on this device, in any Email Applet or none. Used by the Email Applet's own page and settings.",
       "handler": "backend",
       "scope": "global",
       "paramsSchema": {
@@ -1511,14 +1579,14 @@
       "defaultEnabled": true,
       "description": "List the mailboxes/folders of an account (id, role, name, unseenCount, totalMessages). The numeric `id` is the mailboxId used by list / listMessages / syncMailbox; `role:\"inbox\"` is the primary inbox.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
           "accountId": {
             "type": "integer",
             "minimum": 1,
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           }
         },
         "additionalProperties": false
@@ -1633,7 +1701,7 @@
       "defaultEnabled": true,
       "description": "List individual messages (flat rows: subject, from, date, isSeen, hasAttachments) in a mailbox, newest first. Pass `threadId` to fetch one thread's messages chronologically. Reads the local cache — call syncMailbox first for freshness.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -1851,7 +1919,7 @@
       "defaultEnabled": true,
       "description": "Fetch a message's body (bodyText + bodyHtml + rawHeaders) by message id. Complements `get`, which returns headers/metadata only.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -1924,7 +1992,7 @@
         "properties": {
           "accountId": {
             "type": "integer",
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           },
           "mailboxId": {
             "type": "integer"
@@ -1960,7 +2028,7 @@
           "accountId": {
             "type": "integer",
             "minimum": 1,
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           }
         },
         "additionalProperties": false
@@ -2202,7 +2270,7 @@
         "properties": {
           "accountId": {
             "type": "integer",
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           }
         },
         "additionalProperties": false
@@ -2335,7 +2403,7 @@
       "defaultEnabled": true,
       "description": "Manually set a sticky smart category (person | notification | newsletter) on one or more messages. A manual choice is never overwritten by automatic classification. Composed over email_db_exec (column-scoped message.category write) — no Rust command.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2418,7 +2486,7 @@
       "defaultEnabled": true,
       "description": "Create a user tag for an account (idempotent — returns the existing tag if the name already exists). Returns the Tag.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2427,7 +2495,7 @@
             "properties": {
               "accountId": {
                 "type": "integer",
-                "description": "Ignored for an Email Applet: its own account is used."
+                "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
               },
               "name": {
                 "type": "string",
@@ -2464,7 +2532,7 @@
       "defaultEnabled": true,
       "description": "Add a tag to one or more messages (idempotent).",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2509,7 +2577,7 @@
       "defaultEnabled": true,
       "description": "Remove a tag from one or more messages.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2554,7 +2622,7 @@
       "defaultEnabled": true,
       "description": "List the tags applied to each of the given messages. Returns rows of { messageId, id, accountId, name, color, createdAt }.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2584,14 +2652,14 @@
       "defaultEnabled": true,
       "description": "List the tags defined for an email account, ordered by name.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
           "accountId": {
             "type": "integer",
             "minimum": 1,
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           }
         },
         "additionalProperties": false
@@ -2642,14 +2710,14 @@
       "defaultEnabled": true,
       "description": "Full-text search messages in an account (subject + body + participants) via the local FTS index. Pass `mailboxId` to scope to one folder; omit for the whole account. Each word is matched literally (no search operators; punctuation such as a hyphen is part of the word) and every word must match. English words also match their stem (`invoices` finds `invoice`); there is no typo tolerance or partial-word match. Returns matching message rows, best match first.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
           "accountId": {
             "type": "integer",
             "minimum": 1,
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           },
           "query": {
             "type": "string"
@@ -2866,7 +2934,7 @@
         "properties": {
           "accountId": {
             "type": "integer",
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           },
           "mailboxId": {
             "type": "integer"
@@ -2898,7 +2966,7 @@
       "defaultEnabled": true,
       "description": "List a message's attachments (id, filename, mimeType, size). Metadata only — does not return file bytes.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2980,7 +3048,7 @@
       "defaultEnabled": true,
       "description": "List attachment MIME metadata for a message without downloading bytes. Each item states whether it is already cached locally and exposes its stable IMAP partSpec for an explicit fetchAttachment request.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -3075,7 +3143,7 @@
             "properties": {
               "accountId": {
                 "type": "integer",
-                "description": "Ignored for an Email Applet: its own account is used."
+                "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
               },
               "identityId": {
                 "type": "integer"
@@ -3143,14 +3211,14 @@
       "defaultEnabled": true,
       "description": "List an account's contacts (addressbook built from correspondence), most-frequent first. Pass `query` to filter by name/address; `limit` defaults to 50 and `offset` defaults to 0.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
           "accountId": {
             "type": "integer",
             "minimum": 1,
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           },
           "query": {
             "type": "string"
@@ -3359,7 +3427,7 @@
       "defaultEnabled": true,
       "description": "Fetch a whole conversation by threadId — the thread plus its messages in order. Use listMessages with a threadId for just the message rows, or this for the full thread object.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -3387,14 +3455,14 @@
       "defaultEnabled": true,
       "description": "List an account's saved drafts (id, to/subject/body, updatedAt). Pair with saveDraft (create/update) and deleteDraft (remove); pass a draft's id to `send` to deliver it.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
           "accountId": {
             "type": "integer",
             "minimum": 1,
-            "description": "Ignored for an Email Applet: its own account is used."
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
           }
         },
         "additionalProperties": false
@@ -3905,7 +3973,7 @@
               "accountId": {
                 "type": "integer",
                 "minimum": 1,
-                "description": "Ignored for an Email Applet: its own account is used."
+                "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
               },
               "mailboxId": {
                 "type": "integer",

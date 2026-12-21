@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { invoke } from "../lib/host";
+import { emailCtx, invoke } from "../lib/host";
 
 // Email backend generalization: read calls route through the
 // `@rightplace/email.<verb>` applet methods (which compose email_db_query)
@@ -459,7 +459,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       let lastErr: unknown;
       for (let attempt = 0; attempt <= backoffsMs.length; attempt++) {
         try {
-          const accounts = await callEmail<Account[]>("listAccounts");
+          // The settings page is no Email Applet: it shows every account.
+          const accounts = await callEmail<Account[]>(emailCtx().resourceId ? "listAccounts" : "listDeviceAccounts");
           set({ accounts });
           return;
         } catch (e) {

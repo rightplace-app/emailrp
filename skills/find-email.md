@@ -1,6 +1,6 @@
 # Find Email
 
-Find messages in an Email Applet's accounts: by words, by sender, recipient, subject, date, read state, star or attachment, or on the mail server itself. The methods here read (or download into the local cache), except the ones that change the user's table columns; none changes mail. Ids come from `listAccounts` / `listMailboxes` (see `inspect-inbox`). With one account in the Applet, `accountId` can be left out; with several, name it.
+Find messages in an Email Applet's accounts: by words, by sender, recipient, subject, date, read state, star or attachment, or on the mail server itself. The methods here read (or download into the local cache), except the ones that change the user's table columns; none changes mail. Ids come from `listAccounts` / `listMailboxes` (see `inspect-inbox`). Pass the Email Applet's `resourceId` in every call; the examples leave it out for brevity. With one account in the Applet, `accountId` can be left out; with several, name it or a `mailboxId`.
 
 ## Pick the method
 

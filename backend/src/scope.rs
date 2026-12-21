@@ -7,19 +7,31 @@
 //! when the caller gives none and the Applet has exactly one account, that one
 //! is filled in. Every mailbox, message, thread, tag or draft id the call names
 //! must belong to the chosen account (or, with none chosen, to one of the
-//! Applet's accounts). A call without a Resource passes as given and must name
-//! its account.
+//! Applet's accounts); with several accounts and none given, those ids choose
+//! the account. The methods that touch mail are declared `scope: "resource"`, so
+//! Core refuses a call that names no Email Applet (2026-12-21; until then they
+//! were `global`, Core passed no Resource, and none of this ran).
 
 use crate::db;
 use rp_applet_guest::{Ctx, MethodError};
 use serde_json::{json, Value};
 
-/// Verbs that never touch one account's mail.
-const UNSCOPED: &[&str] = &["extractKnowledge", "health", "getResourceContext", "listViews", "listTableColumns", "saveTableColumn", "deleteTableColumn"];
+/// Verbs that never touch one account's mail, or filter by account themselves
+/// (`listAccounts`). An Applet with no account yet may call them.
+const UNSCOPED: &[&str] = &[
+    "extractKnowledge", "health", "getResourceContext", "listViews", "saveView", "deleteView",
+    "listTableColumns", "saveTableColumn", "deleteTableColumn", "listAccounts", "listDeviceAccounts",
+    "openCompose", "startServices", "setViewActive", "setSyncPaused", "testConnectionRaw",
+    "listSignatures", "accountSignatures", "createSignature", "updateSignature", "deleteSignature", "assignSignature",
+];
 
 /// Verbs that connect a new account. They run before the account is listed in
-/// the Resource's config, so they pass with no account check.
-const SETUP: &[&str] = &["addAccount", "connectGoogle", "testConnection", "testConnectionRaw", "connProfiles", "startServices"];
+/// the Resource's config; an account they do name (a reconnect) must be listed.
+const SETUP: &[&str] = &["addAccount", "connectGoogle"];
+
+/// Verbs that also take an account no Email Applet lists (a failed connect, or
+/// the page's cleanup of such accounts).
+const CLEANUP: &[&str] = &["removeAccount", "stopSync"];
 
 /// `(params key, table)` of ids that must belong to the account, looked up in
 /// `params` and in `params.input`.
@@ -32,6 +44,9 @@ const OWNED_IDS: &[(&str, &str)] = &[
     ("threadId", "thread"),
     ("tagId", "tag"),
     ("draftId", "draft"),
+    ("identityId", "identity"),
+    ("inReplyTo", "message"),
+    ("inReplyToMessageId", "message"),
 ];
 
 /// Nested param objects that carry their own `accountId` and owned ids:
@@ -89,28 +104,26 @@ pub fn scope(ctx: &Ctx, verb: &str, params: Value) -> Result<Value, MethodError>
     let Some(accounts) = bound_accounts(ctx)? else {
         return require_account(verb, params);
     };
+    let given = given_account(&params);
+    if let Some(id) = given {
+        let cleanup = CLEANUP.contains(&verb) && !listed_anywhere(ctx, id)?;
+        if !accounts.contains(&id) && !cleanup {
+            return Err(MethodError::coded(NOT_IN_ACCOUNT, format!("Account {id} does not belong to this Email Applet.")));
+        }
+        if cleanup {
+            return Ok(params);
+        }
+    }
     if SETUP.contains(&verb) {
         return Ok(params);
-    }
-    let given = given_account(&params);
-    if verb == "removeAccount" {
-        // The page removes one of its own accounts, or an account no Email
-        // Applet lists (a failed connect, or the reconcile).
-        if let Some(id) = given {
-            if accounts.contains(&id) || !listed_anywhere(ctx, id)? {
-                return Ok(params);
-            }
-        }
-        return Err(MethodError::coded(NOT_IN_ACCOUNT, "This account does not belong to this Email Applet."));
     }
     if accounts.is_empty() {
         return Err(MethodError::coded(NOT_CONNECTED, "This Email Applet has no email account connected on this device."));
     }
     let chosen = match given {
-        Some(id) if accounts.contains(&id) => Some(id),
-        Some(_) => return Err(MethodError::coded(NOT_IN_ACCOUNT, "accountId does not belong to this Email Applet.")),
+        Some(id) => Some(id),
         None if accounts.len() == 1 => Some(accounts[0]),
-        None => None,
+        None => account_of_ids(ctx, &params)?,
     };
     let mut params = params;
     let (top, input) = declares_account(verb);
@@ -121,7 +134,11 @@ pub fn scope(ctx: &Ctx, verb: &str, params: Value) -> Result<Value, MethodError>
         }
         None => {}
     }
-    let owners: Vec<i64> = chosen.map(|a| vec![a]).unwrap_or(accounts);
+    let owners: Vec<i64> = match chosen {
+        Some(id) if accounts.contains(&id) => vec![id],
+        _ => accounts,
+    };
+    check_attachments(ctx, verb, &params, &owners)?;
     check_owned(ctx, &params, &owners)?;
     for key in NESTED {
         if let Some(nested) = params.get(*key).cloned() {
@@ -136,6 +153,52 @@ fn given_account(params: &Value) -> Option<i64> {
     params.get("accountId").and_then(Value::as_i64).or_else(|| {
         NESTED.iter().find_map(|key| params.get(*key).and_then(|i| i.get("accountId")).and_then(Value::as_i64))
     })
+}
+
+/// The account of the first mailbox, message, thread, tag or draft the call names.
+/// Whether it is one of the Applet's is `check_owned`'s decision.
+fn account_of_ids(ctx: &Ctx, params: &Value) -> Result<Option<i64>, MethodError> {
+    let nested = NESTED.iter().filter_map(|key| params.get(*key));
+    for place in std::iter::once(params).chain(nested) {
+        for (key, table) in OWNED_IDS {
+            if let Some(id) = ids_at(place, key).into_iter().next() {
+                let rows = db::query(ctx, &format!("SELECT account_id FROM {table} WHERE id = ?"), vec![id])?;
+                return Ok(rows.first().and_then(|r| r["account_id"].as_i64()));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Attachment ids have no account of their own: a received one belongs to its
+/// message's account, an uploaded one to its draft's (none before it is saved).
+fn check_attachments(ctx: &Ctx, verb: &str, params: &Value, accounts: &[i64]) -> Result<(), MethodError> {
+    let input = params.get("input").unwrap_or(params);
+    let mut ids = ids_at(input, "attachmentIds");
+    ids.extend(ids_at(input, "attachmentId"));
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let marks = |n: usize| vec!["?"; n].join(",");
+    let (sql, foreign) = match verb {
+        "saveAttachment" | "stageAttachmentsForDrag" => ("SELECT COUNT(DISTINCT t.id) AS n FROM attachment t JOIN message o ON o.id = t.message_id WHERE o.account_id IN", false),
+        _ => ("SELECT COUNT(DISTINCT t.id) AS n FROM draft_attachment t JOIN draft o ON o.id = t.draft_id WHERE o.account_id NOT IN", true),
+    };
+    let mut args: Vec<Value> = accounts.iter().map(|a| json!(a)).collect();
+    args.extend(ids.iter().cloned());
+    let rows = db::query(ctx, &format!("{sql} ({}) AND t.id IN ({})", marks(accounts.len()), marks(ids.len())), args)?;
+    let found = rows.first().and_then(|r| r["n"].as_u64()).unwrap_or(0);
+    if (foreign && found > 0) || (!foreign && found != distinct(&ids)) {
+        return Err(MethodError::coded(NOT_IN_ACCOUNT, "The attachment does not belong to this Email Applet's accounts."));
+    }
+    Ok(())
+}
+
+fn distinct(ids: &[Value]) -> u64 {
+    let mut seen: Vec<String> = ids.iter().map(Value::to_string).collect();
+    seen.sort();
+    seen.dedup();
+    seen.len() as u64
 }
 
 /// Does any Email Resource list the address of account `id`?
@@ -200,12 +263,14 @@ fn verb_requires_account(verb: &str) -> bool {
     !matches!(verb, "getOverview" | "getTimeseries")
 }
 
+/// The ids at `key`. 0 is the page's and other Applets' "not known", not an id.
 fn ids_at(params: &Value, key: &str) -> Vec<Value> {
-    match params.get(key) {
-        Some(Value::Array(items)) => items.iter().filter(|v| !v.is_null()).cloned().collect(),
-        Some(Value::Null) | None => Vec::new(),
+    let items = match params.get(key) {
+        Some(Value::Array(items)) => items.clone(),
         Some(other) => vec![other.clone()],
-    }
+        None => Vec::new(),
+    };
+    items.into_iter().filter(|v| !v.is_null() && v.as_i64() != Some(0)).collect()
 }
 
 fn check_owned(ctx: &Ctx, params: &Value, accounts: &[i64]) -> Result<(), MethodError> {
@@ -221,13 +286,7 @@ fn check_owned(ctx: &Ctx, params: &Value, accounts: &[i64]) -> Result<(), Method
         args.extend(ids.iter().cloned());
         let rows = db::query(ctx, &sql, args)?;
         let found = rows.first().and_then(|r| r.get("n")).and_then(Value::as_u64).unwrap_or(0);
-        let distinct = {
-            let mut seen: Vec<String> = ids.iter().map(|v| v.to_string()).collect();
-            seen.sort();
-            seen.dedup();
-            seen.len() as u64
-        };
-        if found != distinct {
+        if found != distinct(&ids) {
             return Err(MethodError::coded(NOT_IN_ACCOUNT, format!("{key} does not belong to this Email Applet's accounts.")));
         }
     }

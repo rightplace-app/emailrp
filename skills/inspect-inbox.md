@@ -1,11 +1,13 @@
 # Inspect the Inbox
 
-List threads or messages, fetch a message body, check sync freshness, or force a sync — read-mostly inspection of a mailbox. Each Email Applet (an `email` Resource) holds one or more email accounts: call these methods for that Email Applet and they work on its accounts only. With one account, `accountId` parameters are filled from the Applet and can be left out; with several, name one of them (`EMAIL_ACCOUNT_REQUIRED` otherwise). Ids from an account outside the Applet are refused (`EMAIL_NOT_IN_ACCOUNT`).
+List threads or messages, fetch a message body, check sync freshness, or force a sync — read-mostly inspection of a mailbox. Each Email Applet (an `email` Resource) holds one or more email accounts.
+
+**Name the Email Applet in every call:** pass its `resourceId` (find it with `rightplace_list_resources` or `rprp resource ls`, type `email`). The methods that list and read mail refuse a call without one, and reach only that Applet's accounts: an id from another account is refused with `EMAIL_NOT_IN_ACCOUNT`. With one account, `accountId` can be left out; with several, name it, or name a mailbox, message or thread, which tells the account (`EMAIL_ACCOUNT_REQUIRED` otherwise). The examples below leave `resourceId` out for brevity.
 
 ## Resolve ids
 
-1. **Account** — `@rightplace/email.listAccounts` (no params) → the Applet's accounts connected on this device, each `{ id, email, displayName, provider, authMethod, isActive }`.
-2. **Mailboxes** — `@rightplace/email.listMailboxes` (no params) → `{ id, role, name, unseenCount, totalMessages }`. The `id` is the **mailboxId**; `role:"inbox"` is the primary inbox.
+1. **Account** — `@rightplace/email.listAccounts` with `{ resourceId }` → the Applet's accounts connected on this device, each `{ id, email, displayName, provider, authMethod, isActive }`.
+2. **Mailboxes** — `@rightplace/email.listMailboxes` with `{ resourceId, accountId? }` → `{ id, role, name, unseenCount, totalMessages }`. The `id` is the **mailboxId**; `role:"inbox"` is the primary inbox.
 
 ## Check freshness / decide whether to resync
 

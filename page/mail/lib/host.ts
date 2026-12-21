@@ -19,8 +19,48 @@ export function emailCtx(): AppletCtx {
 
 const APPLET = "@rightplace/email";
 
+// The settings page belongs to no Email Applet, and a method that touches mail
+// runs for one: there, a call that names an account goes to the Email Applet
+// that lists its address.
+let accountOwners: Promise<Map<number, string>> | null = null;
+
+async function readAccountOwners(ctx: AppletCtx): Promise<Map<number, string>> {
+  const { resources, resource } = ctx.sdk;
+  const owners = new Map<number, string>();
+  if (!resources || !resource) return owners;
+  const accounts = await callMethod<{ id: number; email: string }[]>("listDeviceAccounts");
+  for (const { id } of await resources.listByType("email")) {
+    const config = await resource.getConfig<{ emailAddresses?: unknown }>(id);
+    const listed = Array.isArray(config?.emailAddresses) ? config.emailAddresses : [];
+    const addresses = listed.map((a) => String(a).trim().toLowerCase());
+    for (const account of accounts) {
+      if (addresses.includes(account.email.trim().toLowerCase())) owners.set(account.id, id);
+    }
+  }
+  return owners;
+}
+
+async function withOwner(ctx: AppletCtx, params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (ctx.resourceId || params.resourceId) return params;
+  const input = params.input as { accountId?: unknown } | undefined;
+  const accountId = params.accountId ?? input?.accountId;
+  if (typeof accountId !== "number") return params;
+  accountOwners ??= readAccountOwners(ctx).catch((err) => {
+    accountOwners = null;
+    throw err;
+  });
+  let owner = (await accountOwners).get(accountId);
+  if (!owner) {
+    // Connected since the last look.
+    accountOwners = null;
+    owner = (await readAccountOwners(ctx)).get(accountId);
+  }
+  return owner ? { ...params, resourceId: owner } : params;
+}
+
 /** Call one of the Email Applet's own methods. */
-export function callMethod<T>(verb: string, params: Record<string, unknown> = {}): Promise<T> {
+export async function callMethod<T>(verb: string, given: Record<string, unknown> = {}): Promise<T> {
+  const params = await withOwner(emailCtx(), given);
   const methods = emailCtx().methods as unknown as Record<string, (p: unknown) => Promise<unknown>>;
   return methods[`${APPLET}.${verb}`](params) as Promise<T>;
 }

@@ -10,6 +10,7 @@
 // also covers a delete made while this Applet's frontend was not loaded.
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
 import { useEmailStore } from "../stores/emailStore";
+import { callEmail } from "./emailMethods";
 
 // A connect creates the account before it is listed in its Applet. While any
 // connect screen is open, the reconcile does nothing, so it never removes an
@@ -65,9 +66,9 @@ async function reconcileOnce(ctx: AppletCtx): Promise<void> {
   }
 
   const store = useEmailStore.getState();
-  await store.loadAccounts();
+  const accounts = await callEmail<{ id: number; email: string }[]>("listDeviceAccounts");
   if (connectsInFlight > 0) return;
-  for (const account of useEmailStore.getState().accounts) {
+  for (const account of accounts) {
     if (bound.has(account.email.trim().toLowerCase())) continue;
     await store.stopSync(account.id).catch(() => {});
     await store.removeAccount(account.id);

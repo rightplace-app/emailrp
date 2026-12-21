@@ -86,6 +86,7 @@ email_methods! {
     getOverview => get_overview,
     getTimeseries => get_timeseries,
     listAccounts => list_accounts,
+    listDeviceAccounts => list_device_accounts,
     listMailboxes => list_mailboxes,
     listMessages => list_messages,
     getBody => get_message_body,
@@ -456,6 +457,12 @@ fn list_accounts(ctx: &Ctx, _: Value) -> R {
         None => rows,
     };
     Ok(rows_mapped(rows, db::map_account))
+}
+
+/// Every account on this device, for the page's cleanup and its settings: the
+/// addresses and connection state only, and not a tool.
+fn list_device_accounts(ctx: &Ctx, _: Value) -> R {
+    Ok(rows_mapped(db::query(ctx, SQL_LIST_ACCOUNTS, vec![])?, db::map_account))
 }
 
 fn list_mailboxes(ctx: &Ctx, params: Value) -> R {
