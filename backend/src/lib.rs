@@ -125,7 +125,7 @@ email_methods! {
     setViewActive => page_set_view_active,
     setSyncPaused => page_set_sync_paused,
     archiveMessages => page_archive_messages,
-    searchAdvanced => page_search_advanced,
+    searchAdvanced => search_advanced,
     saveAttachment => page_save_attachment,
     stageAttachmentsForDrag => page_stage_attachments_for_drag,
     addDraftAttachment => page_add_draft_attachment,
@@ -412,6 +412,20 @@ fn search_body(ctx: &Ctx, params: Value) -> R {
     Ok(rows_mapped(rows, db::map_message))
 }
 
+/// The page's structured search, forwarded to `mail.searchAdvanced`. Its
+/// `textQuery` goes into the FTS5 MATCH, so it is made literal here as
+/// `search` does; a blank one is dropped (no text condition).
+fn search_advanced(ctx: &Ctx, mut params: Value) -> R {
+    if let Some(filter) = params.get_mut("filter").and_then(Value::as_object_mut) {
+        let literal = filter.get("textQuery").and_then(Value::as_str).and_then(literal_fts_query);
+        match literal {
+            Some(text) => filter.insert("textQuery".into(), Value::String(text)),
+            None => filter.remove("textQuery"),
+        };
+    }
+    Ok(ctx.op("mail.searchAdvanced", without_identity(params))?)
+}
+
 /// Convert free-form input into literal FTS5 terms, as Core's
 /// `store::fts::literal_fts_query` does: each whitespace-separated word is
 /// quoted (embedded quotes doubled) and the words are joined with AND, so
@@ -591,7 +605,6 @@ page_ops! {
     page_set_view_active => "setViewActive",
     page_set_sync_paused => "setSyncPaused",
     page_archive_messages => "archiveMessages",
-    page_search_advanced => "searchAdvanced",
     page_save_attachment => "saveAttachment",
     page_stage_attachments_for_drag => "stageAttachmentsForDrag",
     page_add_draft_attachment => "addDraftAttachment",

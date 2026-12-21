@@ -34,6 +34,10 @@ const OWNED_IDS: &[(&str, &str)] = &[
     ("draftId", "draft"),
 ];
 
+/// Nested param objects that carry their own `accountId` and owned ids:
+/// `input` (writes) and `filter` (`searchAdvanced`).
+const NESTED: &[&str] = &["input", "filter"];
+
 pub const NOT_CONNECTED: &str = "EMAIL_NOT_CONNECTED";
 pub const ACCOUNT_REQUIRED: &str = "EMAIL_ACCOUNT_REQUIRED";
 pub const NOT_IN_ACCOUNT: &str = "EMAIL_NOT_IN_ACCOUNT";
@@ -119,18 +123,19 @@ pub fn scope(ctx: &Ctx, verb: &str, params: Value) -> Result<Value, MethodError>
     }
     let owners: Vec<i64> = chosen.map(|a| vec![a]).unwrap_or(accounts);
     check_owned(ctx, &params, &owners)?;
-    if let Some(input) = params.get("input").cloned() {
-        check_owned(ctx, &input, &owners)?;
+    for key in NESTED {
+        if let Some(nested) = params.get(*key).cloned() {
+            check_owned(ctx, &nested, &owners)?;
+        }
     }
     Ok(params)
 }
 
-/// The `accountId` the caller gave, at `params` or `params.input`.
+/// The `accountId` the caller gave, at `params` or in a nested object.
 fn given_account(params: &Value) -> Option<i64> {
-    params
-        .get("accountId")
-        .and_then(Value::as_i64)
-        .or_else(|| params.get("input").and_then(|i| i.get("accountId")).and_then(Value::as_i64))
+    params.get("accountId").and_then(Value::as_i64).or_else(|| {
+        NESTED.iter().find_map(|key| params.get(*key).and_then(|i| i.get("accountId")).and_then(Value::as_i64))
+    })
 }
 
 /// Does any Email Resource list the address of account `id`?
@@ -154,22 +159,25 @@ fn listed_anywhere(ctx: &Ctx, id: i64) -> Result<bool, MethodError> {
     Ok(false)
 }
 
-/// Does the schema of `verb` declare `accountId` at `params` or `params.input`?
+/// Does the schema of `verb` declare `accountId` at `params` (first) or in
+/// one of its nested objects (second)?
 fn declares_account(verb: &str) -> (bool, bool) {
     let Some(method) = crate::schema::method(verb) else { return (false, false) };
     let props = &method["paramsSchema"]["properties"];
-    (props.get("accountId").is_some(), props["input"]["properties"].get("accountId").is_some())
+    (props.get("accountId").is_some(), NESTED.iter().any(|key| props[*key]["properties"].get("accountId").is_some()))
 }
 
-fn set_account(params: &mut Value, top: bool, input: bool, account: i64) {
+fn set_account(params: &mut Value, top: bool, nested: bool, account: i64) {
     if top {
         if let Some(obj) = params.as_object_mut() {
             obj.insert("accountId".into(), json!(account));
         }
     }
-    if input {
-        if let Some(obj) = params.get_mut("input").and_then(Value::as_object_mut) {
-            obj.insert("accountId".into(), json!(account));
+    if nested {
+        for key in NESTED {
+            if let Some(obj) = params.get_mut(*key).and_then(Value::as_object_mut) {
+                obj.insert("accountId".into(), json!(account));
+            }
         }
     }
 }
@@ -179,7 +187,7 @@ fn require_account(verb: &str, params: Value) -> Result<Value, MethodError> {
     let (top, input) = declares_account(verb);
     let given = |v: Option<&Value>| v.is_some_and(|a| !a.is_null());
     let missing = (top && !given(params.get("accountId")) && verb_requires_account(verb))
-        || (input && !given(params.get("input").and_then(|i| i.get("accountId"))));
+        || (input && !NESTED.iter().any(|key| given(params.get(*key).and_then(|i| i.get("accountId")))));
     if missing {
         return Err(MethodError::coded(ACCOUNT_REQUIRED, "Call this method for an Email Applet, or name its accountId."));
     }

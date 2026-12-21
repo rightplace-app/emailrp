@@ -216,7 +216,7 @@
       "category": "system",
       "permission": "email:read",
       "defaultEnabled": true,
-      "description": "Liveness probe for email sidecar registration. Returns ok + applet id + sidecar pid + node version + timestamp. No params required.",
+      "description": "Liveness probe for the Email Applet's methods. Returns ok + applet id + timestamp (`pid` is 0 and `nodeVersion` is \"unknown\": kept for older callers). No params required.",
       "handler": "backend",
       "scope": "global",
       "paramsSchema": {
@@ -2664,7 +2664,7 @@
       "category": "messages",
       "permission": "email:read",
       "defaultEnabled": true,
-      "description": "Fetch a message's body from the IMAP server on demand and cache it, then return it (bodyText + bodyHtml). Use this when `getBody` comes back empty (body not cached yet). `mailboxId`/`uid` are optional — pass 0 (default) to let the host resolve them from the message id.",
+      "description": "Download a message's body from the IMAP server and cache it (the server's read flag is not changed). Use this when `getBody` comes back null. Returns the message row with `bodyFetched: true`, not the text: call `getBody` afterwards for `bodyText` / `bodyHtml`. `mailboxId`/`uid` are optional — pass 0 (default) to let the host resolve them from the message id.",
       "handler": "backend",
       "scope": "global",
       "paramsSchema": {
@@ -3288,13 +3288,32 @@
       "category": "messages",
       "permission": "email:write",
       "defaultEnabled": true,
-      "description": "Archive messages of a mailbox. Used by the Email Applet's own page.",
+      "description": "Archive one or more messages of a mailbox: moves them to the account's Archive folder, or for Gmail removes the Inbox label (they stay in All Mail). Use this rather than `move` for Gmail. Returns null.",
       "handler": "backend",
       "scope": "global",
       "paramsSchema": {
-        "type": "object"
+        "type": "object",
+        "properties": {
+          "messageIds": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1
+          },
+          "mailboxId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "messageIds",
+          "mailboxId"
+        ],
+        "additionalProperties": false
       },
-      "returnsSchema": {},
+      "returnsSchema": {
+        "type": "null"
+      },
       "tags": [
         "kind:action",
         "safety:write"
@@ -3305,13 +3324,254 @@
       "category": "messages",
       "permission": "email:read",
       "defaultEnabled": true,
-      "description": "Search messages with a structured filter. Used by the Email Applet's own page.",
+      "description": "Search messages with a structured filter, newest first. Combine any of: `from` / `to` / `subject` (case-insensitive part of the address, name or subject: `from: \"acme\"` finds `billing@acme.com`), `after` / `before` (ISO date or date-time, e.g. `2026-12-01`), `isUnread`, `isStarred`, `hasAttachment`, and `textQuery` (words matched literally in the full-text index, as in `search`). Pass `mailboxId` to scope to one folder; omit for the whole account. Reads the local cache — mail not yet synced is not found (use `searchServer`).",
       "handler": "backend",
       "scope": "global",
       "paramsSchema": {
-        "type": "object"
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "accountId": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Ignored for an Email Applet: its own account is used."
+              },
+              "mailboxId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "textQuery": {
+                "type": "string",
+                "description": "Words that must all appear (subject, body, participants), matched literally."
+              },
+              "from": {
+                "type": "string",
+                "description": "Part of the sender's address or name."
+              },
+              "to": {
+                "type": "string",
+                "description": "Part of a recipient's address."
+              },
+              "subject": {
+                "type": "string",
+                "description": "Part of the subject."
+              },
+              "before": {
+                "type": "string",
+                "description": "Only messages dated before this ISO date or date-time."
+              },
+              "after": {
+                "type": "string",
+                "description": "Only messages dated after this ISO date or date-time."
+              },
+              "hasAttachment": {
+                "type": "boolean",
+                "description": "true: only messages with attachments."
+              },
+              "isUnread": {
+                "type": "boolean",
+                "description": "true: only unread messages."
+              },
+              "isStarred": {
+                "type": "boolean",
+                "description": "true: only starred messages."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "filter"
+        ],
+        "additionalProperties": false
       },
-      "returnsSchema": {},
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "accountId": {
+              "type": "integer"
+            },
+            "threadId": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "messageId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "inReplyTo": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "references": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "subject": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fromAddress": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fromName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "toAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ccAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "bccAddresses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "replyTo": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "snippet": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "hasAttachments": {
+              "type": "boolean"
+            },
+            "bodyFetched": {
+              "type": "boolean"
+            },
+            "isSeen": {
+              "type": "boolean"
+            },
+            "headerHash": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rawSize": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gmailMessageId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "gmailThreadId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            },
+            "category": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "categorySource": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "accountId",
+            "threadId",
+            "messageId",
+            "inReplyTo",
+            "references",
+            "subject",
+            "fromAddress",
+            "fromName",
+            "toAddresses",
+            "ccAddresses",
+            "bccAddresses",
+            "replyTo",
+            "date",
+            "snippet",
+            "hasAttachments",
+            "bodyFetched",
+            "isSeen",
+            "headerHash",
+            "rawSize",
+            "gmailMessageId",
+            "gmailThreadId",
+            "createdAt",
+            "updatedAt",
+            "category",
+            "categorySource"
+          ],
+          "additionalProperties": false
+        }
+      },
       "tags": [
         "kind:getter",
         "safety:read-only"
@@ -3540,6 +3800,7 @@
     "@rightplace/email.repairSync",
     "@rightplace/email.setFlags",
     "@rightplace/email.move",
+    "@rightplace/email.archiveMessages",
     "@rightplace/email.setCategory",
     "@rightplace/email.setOfflineCachePin",
     "@rightplace/email.createTag",
@@ -3549,6 +3810,7 @@
     "@rightplace/email.listTags",
     "@rightplace/email.search",
     "@rightplace/email.searchServer",
+    "@rightplace/email.searchAdvanced",
     "@rightplace/email.getAttachments",
     "@rightplace/email.listAttachmentParts",
     "@rightplace/email.saveDraft",
@@ -3597,6 +3859,23 @@
         },
         {
           "method": "@rightplace/email.get"
+        }
+      ]
+    },
+    {
+      "id": "find-email",
+      "title": "Find Email",
+      "description": "Find messages by words (`search`), by sender, recipient, subject, date, unread, starred or attachments (`searchAdvanced`), or on the mail server with Gmail syntax (`searchServer`). Read-only.",
+      "path": "skills/find-email.md",
+      "requires": [
+        {
+          "method": "@rightplace/email.search"
+        },
+        {
+          "method": "@rightplace/email.searchAdvanced"
+        },
+        {
+          "method": "@rightplace/email.searchServer"
         }
       ]
     },

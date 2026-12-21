@@ -267,3 +267,63 @@ fn a_blank_search_returns_nothing_without_a_query() {
     assert_eq!(out.unwrap(), json!([]));
     assert!(calls.iter().all(|c| !sql_of(c).contains("message_fts")));
 }
+
+fn two_account_reply(op: &str, params: &Value) -> Result<Value, (String, String)> {
+    match op {
+        "resource.getConfig" => Ok(json!({ "emailAddresses": ["a@example.com", "b@example.com"] })),
+        "mail.dbQuery" if is_account_lookup(params) => Ok(json!({ "rows": [{ "id": 7 }, { "id": 8 }] })),
+        // Ownership counts: every named id belongs.
+        "mail.dbQuery" => Ok(json!({ "rows": [{ "n": 1 }] })),
+        _ => Ok(json!([])),
+    }
+}
+
+#[test]
+fn advanced_search_fills_the_account_and_makes_text_literal() {
+    let (out, calls) = run_bound(
+        "searchAdvanced",
+        json!({ "filter": { "textQuery": "e-mail  report", "from": "acme", "isUnread": true } }),
+        |op, params| match op {
+            "resource.getConfig" => Ok(json!({ "emailAddresses": ["me@example.com"] })),
+            "mail.dbQuery" if is_account_lookup(params) => Ok(json!({ "rows": [{ "id": 7 }] })),
+            _ => Ok(json!([])),
+        },
+    );
+    assert_eq!(out.unwrap(), json!([]));
+    let last = calls.last().unwrap();
+    assert_eq!(last["op"], "mail.searchAdvanced");
+    assert_eq!(last["params"]["filter"]["accountId"], json!(7));
+    assert_eq!(last["params"]["filter"]["textQuery"], json!("\"e-mail\" AND \"report\""));
+    assert_eq!(last["params"]["filter"]["from"], json!("acme"));
+}
+
+#[test]
+fn advanced_search_drops_a_blank_text_query() {
+    let (_, calls) = run_bound("searchAdvanced", json!({ "filter": { "accountId": 8, "textQuery": "  ", "isStarred": true } }), two_account_reply);
+    let last = calls.last().unwrap();
+    assert_eq!(last["params"]["filter"]["accountId"], json!(8));
+    assert!(last["params"]["filter"].get("textQuery").is_none());
+}
+
+#[test]
+fn advanced_search_refuses_another_account_and_needs_one_of_several() {
+    let (out, calls) = run_bound("searchAdvanced", json!({ "filter": { "accountId": 99, "from": "x" } }), two_account_reply);
+    assert_eq!(out.unwrap_err().code.as_deref(), Some(scope::NOT_IN_ACCOUNT));
+    assert!(calls.iter().all(|c| c["op"] != "mail.searchAdvanced"));
+    let (out, _) = run_bound("searchAdvanced", json!({ "filter": { "from": "x" } }), two_account_reply);
+    assert_eq!(out.unwrap_err().code.as_deref(), Some(scope::ACCOUNT_REQUIRED));
+}
+
+#[test]
+fn archive_forwards_the_selection() {
+    let (out, calls) = run_bound("archiveMessages", json!({ "messageIds": [5], "mailboxId": 3, "resourceId": "res-1" }), |op, params| match op {
+        "resource.getConfig" => Ok(json!({ "emailAddresses": ["me@example.com"] })),
+        "mail.dbQuery" if is_account_lookup(params) => Ok(json!({ "rows": [{ "id": 7 }] })),
+        "mail.dbQuery" => Ok(json!({ "rows": [{ "n": 1 }] })),
+        _ => Ok(Value::Null),
+    });
+    assert_eq!(out.unwrap(), Value::Null);
+    let last = calls.last().unwrap();
+    assert_eq!(last["op"], "mail.archiveMessages");
+    assert_eq!(last["params"], json!({ "messageIds": [5], "mailboxId": 3 }));
+}

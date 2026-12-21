@@ -21,7 +21,7 @@ The app already syncs in the background even when unfocused (IMAP IDLE on the in
 
 ## List
 
-- **Threads:** `@rightplace/email.list` with `{ mailboxId, limit?, offset? }` → thread summaries (subject / latest sender / date / unread / count). No `threadId`/`unreadOnly` param.
+- **Threads:** `@rightplace/email.list` with `{ mailboxId, category?, limit?, cursor? }` → `{ threads, nextCursor }`: thread summaries (subject / latest sender / date / unread / count), most recent first. For the next page pass the returned `nextCursor` as `cursor` (there is no `offset`). `category` is `person` | `notification` | `newsletter`. No `threadId`/`unreadOnly` param: for unread mail use `searchAdvanced` with `{ filter: { mailboxId, isUnread: true } }`.
 - **Messages (flat):** `@rightplace/email.listMessages` with `{ mailboxId, limit?, offset?, threadId? }` → individual message rows (subject, from, date, `isSeen`, `hasAttachments`), newest first. Pass `threadId` to walk one thread chronologically.
 
 Don't dump bodies in a listing — surface metadata only.
@@ -30,15 +30,16 @@ Don't dump bodies in a listing — surface metadata only.
 
 1. **Headers/metadata:** `@rightplace/email.get` with `{ messageId }` → subject, from/to/cc, dates, flags, `hasAttachments`, snippet. **No body.**
 2. **Body (cached):** `@rightplace/email.getBody` with `{ messageId }` → `{ bodyText, bodyHtml, rawHeaders }`. Prefer `bodyText`. Returns the **cached** body — empty/null if not fetched yet.
-3. **Body (on demand):** if `getBody` is empty, call `@rightplace/email.fetchBody` with `{ messageId }` (mailboxId/uid optional, default 0 → host resolves) — it pulls the body from IMAP, caches it, and returns it.
+3. **Body (on demand):** if `getBody` is empty, call `@rightplace/email.fetchBody` with `{ messageId }` (mailboxId/uid optional, default 0 → host resolves) — it pulls the body from IMAP and caches it, but returns the message row (`bodyFetched: true`), not the text. Then call `getBody` again for `bodyText`. Reading a body this way does not mark the message read on the server.
 4. **Whole conversation:** `@rightplace/email.getThread` with `{ threadId }` → the thread + its messages in order.
 5. **Attachments:** `hasAttachments` flags presence; payloads can be large — confirm before fetching.
 
 ## Act on mail (triage)
 
-- **Search:** `@rightplace/email.search` with `{ query, mailboxId?, limit? }` → matching message rows (FTS over subject/body/participants). Omit `mailboxId` to search the whole account. Each word is matched literally and all words must match (no operators, no `*`, no typo tolerance; English words match their stem). Results are best match first. For Gmail's own search syntax or mail not yet synced, use `@rightplace/email.searchServer` with `{ mailboxId, query }`.
+- **Search:** see the `find-email` skill: `search` (words), `searchAdvanced` (sender, recipient, subject, dates, unread, starred, attachments) and `searchServer` (the mail server, Gmail syntax).
 - **Mark read / star:** `@rightplace/email.setFlags` with `{ input: { messageIds:[…], mailboxId, isSeen?, isFlagged?, isAnswered? } }` — omit a flag to leave it unchanged. Write-tier.
-- **Archive / move:** `@rightplace/email.move` with `{ input: { messageIds:[…], fromMailboxId, toMailboxId } }` (resolve folder ids via listMailboxes). Write-tier.
+- **Archive:** `@rightplace/email.archiveMessages` with `{ messageIds:[…], mailboxId }` — moves to the Archive folder, or for Gmail removes the Inbox label (the mail stays in All Mail). Prefer it to `move` for archiving. Write-tier.
+- **Move:** `@rightplace/email.move` with `{ input: { messageIds:[…], fromMailboxId, toMailboxId } }` (resolve folder ids via listMailboxes). Write-tier.
 - **Attachments (metadata):** `@rightplace/email.getAttachments` with `{ messageId }` → `{ id, filename, mimeType, size }[]` (no bytes).
 - **Contacts:** `@rightplace/email.listContacts` with `{ query?, limit?, offset? }` → addressbook, most-frequent first; page with `limit` up to 200.
 - **Drafts:** `@rightplace/email.saveDraft` `{ input: { to?, subject?, bodyText?/bodyHtml?, draftId? (to update) } }` → persist; `@rightplace/email.listDrafts` `{ accountId }` → list; `@rightplace/email.deleteDraft` `{ draftId }` → remove. Pass a draft's `draftId` to `send` to deliver. Always confirm before `send`.
@@ -47,5 +48,5 @@ Don't dump bodies in a listing — surface metadata only.
 ## Constraints
 
 - IMAP/SMTP credentials never appear in any response; they live in the host vault.
-- `syncMailbox` / `sync` are the only write-tier methods here (they mutate the local cache via IMAP); everything else is read-only and safe to call freely.
+- Read-only and safe to call freely: the listing, fetch and search methods (`fetchBody` and `searchServer` only download into the local cache). Change mail and need the user's intent: `setFlags`, `archiveMessages`, `move`, tags, drafts, `deleteMessages` (confirm first), `send` (confirm first).
 - Listings read the **local cache** — if `syncStatus.lastSyncedAt` is old or the user expects brand-new mail, call `syncMailbox` first, poll `syncStatus`, then re-list.
