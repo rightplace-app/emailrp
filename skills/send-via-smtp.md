@@ -21,11 +21,13 @@ outward-facing and irreversible. ALWAYS confirm before calling.
 ## The send payload
 
 `@rightplace/email.send` takes a single `input` object (mirrors the Rust
-`SendEmailInput`, camelCase). Pass it as `{ input: { … } }`:
+`SendEmailInput`, camelCase). Pass it as
+`{ resourceId, input: { … } }`; `resourceId` is the Email Applet to send from, and
+a call without it is refused:
 
 ```ts
 interface SendEmailInput {
-  accountId?: number;       // ignored for an Email Applet: its own account is used
+  accountId?: number;       // one of the Email Applet's accounts (listAccounts); needed when it has several
   to: string[];             // REQUIRED — ≥1 RFC-5322 address
   subject: string;          // REQUIRED
   bodyText?: string;        // plaintext body
@@ -85,7 +87,7 @@ method call.
 
 ### Send
 
-1. **Call `@rightplace/email.send`** with `{ input: <SendEmailInput> }`.
+1. **Call `@rightplace/email.send`** with `{ resourceId, input: <SendEmailInput> }`.
    - The host attaches From / Message-ID / Date headers, transmits over SMTP, and appends a copy to the IMAP Sent folder.
    - **Returns `null` on success** (not an id object). Activity logging fires host-side.
 2. **Report success** to the user. To look the sent message up afterwards, sync the account (`@rightplace/email.sync`) and find it in the Sent mailbox.

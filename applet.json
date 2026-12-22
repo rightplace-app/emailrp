@@ -1218,7 +1218,7 @@
       "defaultEnabled": false,
       "description": "Send an email via the account's configured SMTP profile (or OAuth2), then append a copy to the IMAP Sent folder. Destructive and outward-facing — confirm with the user first. `accountId` is a configured email account (mail.db), NOT a project resource. Returns null on success.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -1343,7 +1343,7 @@
       "defaultEnabled": true,
       "description": "Start incremental IMAP sync for an account across its syncable mailboxes.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -1367,7 +1367,7 @@
       "defaultEnabled": true,
       "description": "Inbox Overview snapshot: totals, inbox unread, needs-reply backlog (+ oldest), inbound/outbound split, attachment rate, contacts (total + 30-day active), per-folder counts, top senders and top domains. Pass accountId to scope to one account; omit for all accounts.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -1399,7 +1399,7 @@
       "defaultEnabled": true,
       "description": "Inbox Overview timescale: per-day inbound/outbound/answered/new-contacts/with-attachment series plus an inbound hour-by-weekday heatmap, over the last `days` days (default 90, max 400). Past days are served from a cache; today is live. Pass accountId to scope to one account; omit for all accounts.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -1986,7 +1986,7 @@
       "defaultEnabled": true,
       "description": "Enqueue an immediate sync of ONE mailbox (e.g. the inbox) to pull the latest mail now, rather than waiting for the background scheduler. `jobType` defaults to incremental; other values: initial_recent, backfill, flags, body_fetch. Poll progress with syncStatus.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2021,7 +2021,7 @@
       "defaultEnabled": true,
       "description": "Content-safe sync health for an account: queue counts, timestamps, retry state, and per-mailbox freshness. Provider error text and message content are never returned. Use this to identify a stale mailbox or decide whether to repair failed work.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2264,7 +2264,7 @@
       "defaultEnabled": true,
       "description": "Requeue terminally failed sync jobs for an account from their durable checkpoints. Does not delete cached mail, bodies, settings, or job history.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2300,7 +2300,7 @@
       "defaultEnabled": true,
       "description": "Set flags on one or more messages in a mailbox: mark read/unread (isSeen), star/unstar (isFlagged), answered (isAnswered). Applies locally and to the IMAP server. Omit a flag to leave it unchanged.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2354,7 +2354,7 @@
       "defaultEnabled": true,
       "description": "Move one or more messages from one mailbox to another (e.g. inbox → archive/trash). Use listMailboxes to resolve fromMailboxId / toMailboxId. Applies locally and on the IMAP server.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2453,7 +2453,7 @@
       "defaultEnabled": true,
       "description": "Keep a message's already downloaded body and attachments available offline, or release that pin so normal bounded cache eviction may reclaim them. This never downloads message content.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -2928,7 +2928,7 @@
       "defaultEnabled": true,
       "description": "Server-side search via IMAP SEARCH (subject + body, whole message). Fetches matches from the mail server and persists them into the local DB, then returns them newest-first. Gmail accounts search All Mail with Google's search syntax; other providers search the given mailbox. Pair with `search` (local FTS) for instant results.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -3134,7 +3134,7 @@
       "defaultEnabled": true,
       "description": "Create or update a draft (persisted in the account's Drafts). Pass `draftId` to update an existing draft. Does NOT send — hand the resulting draft to `send` (with its draftId) to deliver. accountId is required; all body/recipient fields optional.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -3303,7 +3303,7 @@
       "defaultEnabled": true,
       "description": "Download a message's body from the IMAP server and cache it (the server's read flag is not changed). Use this when `getBody` comes back null. Returns the message row with `bodyFetched: true`, not the text: call `getBody` afterwards for `bodyText` / `bodyHtml`. `mailboxId`/`uid` are optional — pass 0 (default) to let the host resolve them from the message id.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -3336,7 +3336,7 @@
       "defaultEnabled": true,
       "description": "Download exactly one selected attachment MIME part from IMAP and cache it locally. This never fetches sibling parts or the full RFC822 message. Pass the partSpec returned by listAttachmentParts; mailboxId and uid may be omitted to resolve from the message.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -3659,7 +3659,7 @@
       "defaultEnabled": true,
       "description": "Delete a saved draft by id (also removes it from the IMAP Drafts folder). Returns null.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -3687,7 +3687,7 @@
       "defaultEnabled": false,
       "description": "Delete one or more messages from a mailbox (moves to Trash / expunges per the provider). DESTRUCTIVE — confirm with the user first. Prefer `move` to archive when deletion isn't intended. Returns null.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -3723,7 +3723,7 @@
       "defaultEnabled": true,
       "description": "Connect an email account with a password or app password (IMAP/SMTP). The password goes into Core's credential store and never comes back. Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },
@@ -3740,7 +3740,7 @@
       "defaultEnabled": true,
       "description": "Change an account's settings or password. Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },
@@ -3757,7 +3757,7 @@
       "defaultEnabled": true,
       "description": "Remove an account, its mail data and its credentials from this device. Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },
@@ -3774,7 +3774,7 @@
       "defaultEnabled": true,
       "description": "Sign in to Gmail with the user's own Google OAuth client (ownClient) or reconnect an account with its stored client. Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },
@@ -3791,7 +3791,7 @@
       "defaultEnabled": true,
       "description": "Test the IMAP connection of an account. Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },
@@ -3825,7 +3825,7 @@
       "defaultEnabled": true,
       "description": "The IMAP and SMTP connection settings of an account (no secrets). Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },
@@ -3859,7 +3859,7 @@
       "defaultEnabled": true,
       "description": "Stop the sync jobs of an account. Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },
@@ -3876,7 +3876,7 @@
       "defaultEnabled": true,
       "description": "Refresh an account's mailbox list from the server. Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },
@@ -3927,7 +3927,7 @@
       "defaultEnabled": true,
       "description": "Archive one or more messages of a mailbox: moves them to the account's Archive folder, or for Gmail removes the Inbox label (they stay in All Mail). Use this rather than `move` for Gmail. Returns null.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -3963,7 +3963,7 @@
       "defaultEnabled": true,
       "description": "Search messages with a structured filter, newest first. Combine any of: `from` / `to` / `subject` (case-insensitive part of the address, name or subject: `from: \"acme\"` finds `billing@acme.com`), `after` / `before` (ISO date or date-time, e.g. `2026-12-01`), `isUnread`, `isStarred`, `hasAttachment`, and `textQuery` (words matched literally in the full-text index, as in `search`). Pass `mailboxId` to scope to one folder; omit for the whole account. Reads the local cache — mail not yet synced is not found (use `searchServer`).",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
@@ -4221,7 +4221,7 @@
       "defaultEnabled": true,
       "description": "Save an attachment where the user chooses (Core shows a save dialog). Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },
@@ -4238,7 +4238,7 @@
       "defaultEnabled": true,
       "description": "Copy attachments to temporary files for dragging them out. Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },
@@ -4255,7 +4255,7 @@
       "defaultEnabled": true,
       "description": "Attach files the user picks (Core shows a file picker) to a draft. Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },
@@ -4272,7 +4272,7 @@
       "defaultEnabled": true,
       "description": "Remove an attachment from a draft. Used by the Email Applet's own page.",
       "handler": "backend",
-      "scope": "global",
+      "scope": "resource",
       "paramsSchema": {
         "type": "object"
       },

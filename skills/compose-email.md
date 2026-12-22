@@ -27,7 +27,7 @@ Build the `input` object handed to `@rightplace/email.send` (mirrors the Rust
 
 ```ts
 interface SendEmailInput {
-  accountId?: number;       // ignored for an Email Applet: its own account is used
+  accountId?: number;       // one of the Email Applet's accounts (listAccounts); needed when it has several
   to: string[];             // REQUIRED — ≥1 RFC-5322 address
   subject: string;          // REQUIRED — non-empty
   bodyText?: string;        // plaintext body
@@ -45,7 +45,7 @@ interface SendEmailInput {
 2. **Subject.** Trim; reject `""`. For replies, prefix with `Re: ` if the parent subject doesn't already.
 3. **Body.** Provide `bodyText` (plaintext, newlines preserved) and/or `bodyHtml`. For HTML, never inline external script/style — the SMTP server may reject. There is no `body`/`bodyType` field; pick the explicit field(s).
 4. **Threading (replies).** Pull the parent via `@rightplace/email.get` with
-   `{ messageId: <number> }`. Set `inReplyTo` to the parent's numeric message id
+   `{ resourceId, messageId: <number> }`. Set `inReplyTo` to the parent's numeric message id
    (NOT a `Message-ID:` header string). Replies always create a new send — never
    overwrite the original.
 5. **Attachments.** Reference already-stored draft attachments by id in
@@ -54,7 +54,7 @@ interface SendEmailInput {
 
 ### Hand off
 
-Pass the assembled `input` into the **send-via-smtp** skill. Don't call
+Pass the assembled `input` and the Email Applet's `resourceId` into the **send-via-smtp** skill. Don't call
 `@rightplace/email.send` from inside this skill — separation lets the user review
 the draft first.
 
