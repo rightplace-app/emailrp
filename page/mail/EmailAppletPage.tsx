@@ -318,15 +318,6 @@ function EmailAuthExpiryRibbon() {
       <span className="page-messages__auth-ribbon-label flex-1 min-w-0 opacity-90">
         {error ? <span className="text-red-400">{error}</span> : label}
       </span>
-      <button
-        type="button"
-        disabled={reauthing}
-        onClick={handleReconnect}
-        className="page-messages__auth-ribbon-btn shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-md bg-foreground text-background font-medium hover:opacity-90 disabled:opacity-40"
-      >
-        {reauthing && <Loader2 size={13} className="animate-spin" />}
-        {reauthing ? "Opening Google sign-in…" : "Reconnect"}
-      </button>
       {reauthing && (
         <button
           type="button"
@@ -336,6 +327,15 @@ function EmailAuthExpiryRibbon() {
           Cancel
         </button>
       )}
+      <button
+        type="button"
+        disabled={reauthing}
+        onClick={handleReconnect}
+        className="page-messages__auth-ribbon-btn shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-md bg-foreground text-background font-medium hover:opacity-90 disabled:opacity-40"
+      >
+        {reauthing && <Loader2 size={13} className="animate-spin" />}
+        {reauthing ? "Opening Google sign-in…" : "Reconnect"}
+      </button>
     </div>
   );
 }
