@@ -192,13 +192,13 @@ export function useTableColumns(onOutsideChange: () => void) {
       changed.current();
     };
     const sdk = emailCtx().sdk as unknown as {
-      dataChanges?: { subscribe(cb: () => void): () => void };
+      dataChanges?: { subscribe(cb: () => void): Promise<() => void> };
       resourceSync?: { onChanged?(cb: () => void): Promise<() => void> };
     };
     const offData = sdk.dataChanges?.subscribe(refresh);
     const offSync = sdk.resourceSync?.onChanged?.(refresh);
     return () => {
-      offData?.();
+      void offData?.then((fn) => fn()).catch(() => {});
       void offSync?.then((fn) => fn()).catch(() => {});
     };
   }, [reload]);

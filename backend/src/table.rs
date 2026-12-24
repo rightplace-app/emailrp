@@ -8,7 +8,7 @@
 //! account's address and the mail's own identity: Gmail's thread id, or for
 //! other providers the Message-ID of one of the thread's messages.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rp_applet_guest::{Ctx, MethodError};
 use serde_json::{json, Map, Value};
@@ -194,7 +194,7 @@ fn conversation_keys(ctx: &Ctx, thread_ids: &[i64]) -> Result<HashMap<i64, Vec<S
     }
     for chunk in plain.chunks(THREAD_CHUNK) {
         let sql = format!(
-            "SELECT thread_id, message_id FROM message WHERE thread_id IN ({}) AND message_id IS NOT NULL AND message_id <> '' ORDER BY date, id LIMIT 1000",
+            "SELECT thread_id, message_id FROM message WHERE thread_id IN ({}) AND message_id IS NOT NULL AND message_id <> '' ORDER BY date, message_id LIMIT 1000",
             marks(chunk.len())
         );
         for row in db::query(ctx, &sql, chunk.iter().map(|id| json!(id)).collect())? {
@@ -207,6 +207,9 @@ fn conversation_keys(ctx: &Ctx, thread_ids: &[i64]) -> Result<HashMap<i64, Vec<S
 }
 
 /// `{ thread id: { column id: value } }` for the threads of one page.
+///
+/// Two devices may each have stored a value under another message of the same
+/// thread: the newest row decides, an emptied one included.
 fn values_of(ctx: &Ctx, account: &str, thread_ids: &[i64]) -> Result<HashMap<i64, Map<String, Value>>, MethodError> {
     let mut out: HashMap<i64, Map<String, Value>> = HashMap::new();
     if thread_ids.is_empty() {
@@ -222,29 +225,43 @@ fn values_of(ctx: &Ctx, account: &str, thread_ids: &[i64]) -> Result<HashMap<i64
     let all: Vec<&str> = owner.keys().copied().collect();
     let rows = fields(
         ctx,
-        "SELECT column_id, conversation, value FROM cell_values WHERE account = ? AND value IS NOT NULL AND conversation IN (SELECT value FROM json_each(?)) ORDER BY updated_at",
+        "SELECT column_id, conversation, value FROM cell_values WHERE account = ? AND conversation IN (SELECT value FROM json_each(?)) ORDER BY updated_at, conversation",
         json!([account, json!(all).to_string()]),
     )?;
     for row in rows {
         if let Some(id) = owner.get(text(&row, "conversation")) {
-            out.entry(*id).or_default().insert(text(&row, "column_id").to_owned(), row["value"].clone());
+            let values = out.entry(*id).or_default();
+            if row["value"].is_null() {
+                values.remove(text(&row, "column_id"));
+            } else {
+                values.insert(text(&row, "column_id").to_owned(), row["value"].clone());
+            }
         }
     }
     Ok(out)
 }
 
-/// Every value of one column in one account, as `(conversation, value)`.
-fn column_values(ctx: &Ctx, column_id: &str, account: &str) -> Result<Vec<(String, String)>, MethodError> {
+/// The value of one column for each of this device's threads that has one, as
+/// `(thread id, value)`; the newest stored row decides, as in `values_of`.
+fn column_values(ctx: &Ctx, column_id: &str, account: &str, account_id: i64) -> Result<Vec<(i64, String)>, MethodError> {
     let rows = fields(
         ctx,
-        "SELECT conversation, value FROM cell_values WHERE column_id = ? AND account = ? AND value IS NOT NULL",
+        "SELECT conversation, value FROM cell_values WHERE column_id = ? AND account = ? ORDER BY updated_at, conversation",
         json!([column_id, account]),
     )?;
-    Ok(rows.iter().map(|r| (text(r, "conversation").to_owned(), text(r, "value").to_owned())).collect())
+    let conversations: Vec<&str> = rows.iter().map(|r| text(r, "conversation")).collect();
+    let threads = threads_of(ctx, account_id, &conversations)?;
+    let mut current: BTreeMap<i64, Option<&str>> = BTreeMap::new();
+    for row in &rows {
+        if let Some(id) = threads.get(text(row, "conversation")) {
+            current.insert(*id, row["value"].as_str());
+        }
+    }
+    Ok(current.into_iter().rev().filter_map(|(id, value)| Some((id, value?.to_owned()))).collect())
 }
 
-/// This device's thread ids of the conversations, in the order given.
-fn threads_of(ctx: &Ctx, account_id: i64, conversations: &[&str]) -> Result<Vec<i64>, MethodError> {
+/// This device's thread id of each conversation it has.
+fn threads_of(ctx: &Ctx, account_id: i64, conversations: &[&str]) -> Result<HashMap<String, i64>, MethodError> {
     let mut found: HashMap<String, i64> = HashMap::new();
     for (prefix, sql_head) in [
         ("g:", "SELECT id AS thread_id, gmail_thread_id AS k FROM thread WHERE account_id = ? AND gmail_thread_id IN"),
@@ -261,13 +278,7 @@ fn threads_of(ctx: &Ctx, account_id: i64, conversations: &[&str]) -> Result<Vec<
             }
         }
     }
-    let mut out: Vec<i64> = Vec::new();
-    for id in conversations.iter().filter_map(|c| found.get(*c)) {
-        if !out.contains(id) {
-            out.push(*id);
-        }
-    }
-    Ok(out)
+    Ok(found)
 }
 
 fn stored_value(kind: &str, value: &Value) -> Result<Option<String>, MethodError> {
@@ -315,18 +326,26 @@ pub fn set_value(ctx: &Ctx, params: Value) -> R {
     let Some(first) = keys.first() else {
         return Err(MethodError::coded(INVALID_VALUE, "This conversation has no identity to keep a value under."));
     };
-    // A value another device wrote may sit under another message of the thread.
+    let now = rp_applet_guest::now_ms() as i64;
+    // A value another device wrote may sit under another message of the thread:
+    // every row of this cell takes the new value, so no older one comes back.
+    let keys = json!(keys).to_string();
     let stored = fields(
         ctx,
-        "SELECT conversation FROM cell_values WHERE column_id = ? AND account = ? AND conversation IN (SELECT value FROM json_each(?)) ORDER BY updated_at DESC LIMIT 1",
-        json!([column_id, account, json!(keys).to_string()]),
+        "SELECT id FROM cell_values WHERE column_id = ? AND account = ? AND conversation IN (SELECT value FROM json_each(?)) LIMIT 1",
+        json!([column_id, account, keys]),
     )?;
-    let conversation = stored.first().map(|r| text(r, "conversation").to_owned()).unwrap_or_else(|| first.clone());
-    let id = format!("{column_id}|{account}|{conversation}");
-    write(ctx, vec![json!({
-        "sql": "INSERT INTO cell_values (id, column_id, account, conversation, value, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-        "params": [id, column_id, account, conversation, value, rp_applet_guest::now_ms() as i64]
-    })])?;
+    if !stored.is_empty() {
+        write(ctx, vec![json!({
+            "sql": "UPDATE cell_values SET value = ?, updated_at = ? WHERE column_id = ? AND account = ? AND conversation IN (SELECT value FROM json_each(?))",
+            "params": [value, now, column_id, account, keys]
+        })])?;
+    } else if value.is_some() {
+        write(ctx, vec![json!({
+            "sql": "INSERT INTO cell_values (id, column_id, account, conversation, value, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            "params": [format!("{column_id}|{account}|{first}"), column_id, account, first, value, now]
+        })])?;
+    }
     Ok(json!({ "threadId": thread_id, "columnId": column_id, "value": value }))
 }
 
@@ -495,7 +514,7 @@ fn builtin_sort(column: &str) -> Option<&'static str> {
 
 /// Thread ids in the order of a custom column's values.
 fn custom_order(ctx: &Ctx, column: &Value, account: &str, account_id: i64, descending: bool) -> Result<Vec<i64>, MethodError> {
-    let mut values = column_values(ctx, text(column, "id"), account)?;
+    let mut values = column_values(ctx, text(column, "id"), account, account_id)?;
     let numeric = text(column, "type") == "number";
     values.sort_by(|(_, a), (_, b)| {
         let by = if numeric {
@@ -506,8 +525,7 @@ fn custom_order(ctx: &Ctx, column: &Value, account: &str, account_id: i64, desce
         };
         if descending { by.reverse() } else { by }
     });
-    let conversations: Vec<&str> = values.iter().map(|(c, _)| c.as_str()).collect();
-    threads_of(ctx, account_id, &conversations)
+    Ok(values.into_iter().map(|(id, _)| id).collect())
 }
 
 const TIE: &str = "COALESCE(tm.latest_date, '') DESC, tm.thread_id DESC";
@@ -539,18 +557,18 @@ pub fn list_table(ctx: &Ctx, params: Value) -> R {
         // A saved view may still name a column that was deleted.
         let Some(col) = find(column) else { continue };
         let kind = text(col, "type");
-        let values = column_values(ctx, column, &account)?;
+        let values = column_values(ctx, column, &account, account_id)?;
         if kind == "boolean" {
             let picked = choices(value);
             let (yes, no) = (picked.iter().any(|p| p == "yes"), picked.iter().any(|p| p == "no"));
             if yes != no {
-                let conversations: Vec<&str> = values.iter().map(|(k, _)| k.as_str()).collect();
-                c.add(in_threads(&threads_of(ctx, account_id, &conversations)?, no), vec![]);
+                let threads: Vec<i64> = values.iter().map(|(id, _)| *id).collect();
+                c.add(in_threads(&threads, no), vec![]);
             }
             continue;
         }
-        let conversations: Vec<&str> = values.iter().filter(|(_, v)| custom_passes(kind, v, value)).map(|(k, _)| k.as_str()).collect();
-        c.add(in_threads(&threads_of(ctx, account_id, &conversations)?, false), vec![]);
+        let threads: Vec<i64> = values.iter().filter(|(_, v)| custom_passes(kind, v, value)).map(|(id, _)| *id).collect();
+        c.add(in_threads(&threads, false), vec![]);
     }
     if let Some(query) = literal_fts_query(text(&params, "search")) {
         // CROSS JOIN: start from the index's matches. With a plain JOIN SQLite

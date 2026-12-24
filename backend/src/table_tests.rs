@@ -207,6 +207,47 @@ fn custom_columns_hold_filter_and_sort_values() {
     assert_eq!(call(&ctx, "listTableColumns", json!({})).as_array().unwrap().len(), 2);
 }
 
+/// Two devices that hold different messages of one thread name it by different
+/// messages, so its cell can have two rows after a sync.
+#[test]
+fn two_devices_keep_one_value_per_conversation() {
+    let ctx = applet();
+    let stage = call(&ctx, "saveTableColumn", json!({ "name": "Stage", "type": "select", "options": ["Todo", "Done"] }));
+    let stage = stage["id"].as_str().unwrap();
+    let set = |thread: i64, value: Value| call(&ctx, "setTableValue", json!({ "threadId": thread, "columnId": stage, "value": value }));
+    let rows = || ctx.op("resourceDb.query", json!({ "sql": "SELECT conversation, value FROM cell_values ORDER BY conversation", "params": [] })).unwrap();
+    let from_other_device = |value: Value| {
+        let sql = "INSERT INTO cell_values VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at";
+        let params = json!([format!("{stage}|me@example.com|m:<b2@x>"), stage, "me@example.com", "m:<b2@x>", value, 9_000_000_000_000_i64]);
+        ctx.op("resourceDb.batch", json!({ "statements": [{ "sql": sql, "params": params }] })).unwrap();
+    };
+    let shown = || call(&ctx, "listTable", json!({ "mailboxId": 3 }))["threads"][1]["values"].clone();
+    let by_stage = json!({ "columnId": stage, "direction": "asc" });
+
+    // Emptying a cell that never had a value stores nothing to sync.
+    set(12, Value::Null);
+    assert_eq!(rows(), json!([]));
+
+    set(11, json!("Todo"));
+    from_other_device(json!("Done"));
+    assert_eq!(shown(), json!({ stage: "Done" }));
+    assert_eq!(ids(&ctx, one(stage, "Todo"), Value::Null), Vec::<i64>::new());
+    assert_eq!(ids(&ctx, one(stage, "Done"), by_stage.clone()), vec![11]);
+
+    // The other device emptied it.
+    from_other_device(Value::Null);
+    assert_eq!(shown(), json!({}));
+    assert_eq!(ids(&ctx, one(stage, "Todo|Done"), Value::Null), Vec::<i64>::new());
+
+    // A change here reaches both rows, so the older value never comes back.
+    from_other_device(json!("Done"));
+    set(11, json!("Todo"));
+    assert_eq!(rows(), json!([{ "conversation": "m:<b1@x>", "value": "Todo" }, { "conversation": "m:<b2@x>", "value": "Todo" }]));
+    set(11, Value::Null);
+    assert_eq!(shown(), json!({}));
+    assert_eq!(ids(&ctx, one(stage, "Todo|Done"), by_stage), Vec::<i64>::new());
+}
+
 #[test]
 fn columns_need_an_applet() {
     applet();
