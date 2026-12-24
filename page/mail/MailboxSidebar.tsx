@@ -11,7 +11,8 @@
 // it. One Email Applet holds several accounts.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
-import { RefreshCw, ChevronRight, BarChart3, Settings, AlertTriangle, Plus, Trash2, Copy } from "lucide-react";
+import { RefreshCw, ChevronRight, BarChart3, Settings, AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { CopyContextIcon } from "./CopyContextIcon";
 import { useAccountErrors } from "./hooks/useEmailSyncFooter";
 import { mailboxOrderVersionAtom, moveIds, sortMailboxes, writeMailboxOrder } from "./lib/mailboxOrder";
 import { useSetAtom } from "jotai";
@@ -149,7 +150,7 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
 
   const buildAccountMenu = useCallback((account: Account): ContextMenuItem[] => [
     { label: "Account settings", icon: Settings, onAction: () => setSettingsAccount(account) },
-    { label: "Copy context", icon: Copy, onAction: () => copy(accountContext(account)) },
+    { label: "Copy context", icon: CopyContextIcon, onAction: () => copy(accountContext(account)) },
     { label: "", separator: true, onAction: () => {} },
     {
       label: "Remove from this Applet",
@@ -162,7 +163,7 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
   const buildMailboxMenu = useCallback((account: Account, mb: Mailbox): ContextMenuItem[] => [
     {
       label: "Copy context",
-      icon: Copy,
+      icon: CopyContextIcon,
       onAction: () => copy(mailboxContext(account, mb, getMailboxDisplayName(mb.name, mb.path))),
     },
   ], [copy]);

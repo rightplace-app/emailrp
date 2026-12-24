@@ -4,7 +4,8 @@
 // row comes in through its options.
 import { useCallback, useEffect, useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
-import { Archive, Copy, Eye, EyeOff, Forward, Pin, PinOff, Reply, Send, ShieldAlert, SlidersHorizontal, Tag as TagIcon, Trash2 } from "lucide-react";
+import { Archive, Eye, EyeOff, Forward, Pin, PinOff, Reply, Send, ShieldAlert, SlidersHorizontal, Tag as TagIcon, Trash2 } from "lucide-react";
+import { CopyContextIcon } from "../CopyContextIcon";
 import { useConfirm, useToast, type ContextMenuItem, type ContextMenuState } from "@rightplace/ui";
 import { uiStore } from "../../settings/desktopPreferences";
 import { callEmail } from "../lib/emailMethods";
@@ -279,7 +280,7 @@ export function useEmailRowMenu({ onReload, onThreadPatch }: Options) {
               {
                 // An rpid for this email, for handing it to the user's agent.
                 label: "Copy context",
-                icon: Copy,
+                icon: CopyContextIcon,
                 onAction: () => {
                   copyContext(contextRequest)
                     .then((rpid) => showToast({ title: rpid ? `Copied ${rpid}` : "Copied context", severity: "success" }))
