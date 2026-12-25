@@ -424,8 +424,9 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
                         <span
                           className="comp-messages-view__removed-badge shrink-0 text-[11px] text-amber-500"
                           title="Removed from this Applet on another computer. Choose Remove here or Keep above the mail."
+                          aria-label="Removed from this Applet on another computer. Choose Remove here or Keep above the mail."
                         >
-                          Removed on another computer
+                          Removed
                         </span>
                       )}
                       {account.authStatus === "expired" && (

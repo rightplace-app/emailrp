@@ -4,7 +4,7 @@
 // confirms. `onConnected` lists the account in the Applet and throws when it
 // cannot (the form then shows the error and the account is removed).
 import { useEffect, useRef, useState } from "react";
-import { Modal } from "@rightplace/ui";
+import { Button, Modal } from "@rightplace/ui";
 import { ArrowLeft, CheckCircle2, ChevronRight, KeyRound, Mail, Server } from "lucide-react";
 import type { Account } from "./stores/emailStore";
 import ConnectEmailAccount, { type Method } from "./ConnectEmailAccount";
@@ -191,30 +191,18 @@ export default function AddEmailModal({ open, onClose, onConnected, checkAddress
         <div className="comp-email-add-modal__footer shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-border/40">
           {step === "method" && (
             <>
-              <button
-                type="button"
-                onClick={onClose}
-                className="comp-email-add-modal__cancel px-4 py-1.5 rounded-md hover:bg-foreground/5"
-              >
+              <Button type="button" variant="outline" size="lg" onClick={onClose} className="comp-email-add-modal__cancel">
                 Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep("details")}
-                className="comp-email-add-modal__next px-4 py-1.5 rounded-md bg-primary text-primary-foreground font-medium hover:opacity-90"
-              >
+              </Button>
+              <Button type="button" size="lg" onClick={() => setStep("details")} className="comp-email-add-modal__next">
                 Continue
-              </button>
+              </Button>
             </>
           )}
           {step === "done" && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="comp-email-add-modal__finish px-4 py-1.5 rounded-md bg-primary text-primary-foreground font-medium hover:opacity-90"
-            >
+            <Button type="button" size="lg" onClick={onClose} className="comp-email-add-modal__finish">
               Done
-            </button>
+            </Button>
           )}
         </div>
       )}

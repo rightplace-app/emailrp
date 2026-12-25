@@ -10,8 +10,8 @@
 // which lists it in the Applet.
 import { useState } from "react";
 import { invoke, emailCtx } from "./lib/host";
-import { Loader2, CheckCircle2, XCircle, PlugZap, Info, ExternalLink } from "lucide-react";
-import { Input, SegmentedToggle, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@rightplace/ui";
+import { Loader2, CheckCircle2, XCircle, Info, ExternalLink } from "lucide-react";
+import { Button, Input, SegmentedToggle, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@rightplace/ui";
 import { useEmailStore, type AddAccountInput, type Account } from "./stores/emailStore";
 import { useGoogleOAuthConnect } from "../settings/useGoogleOAuthConnect";
 import { connectErrorMessage } from "./lib/connectErrors";
@@ -56,9 +56,6 @@ const GOOGLE_CLIENT_GUIDE =
 
 const GMAIL = { imapHost: "imap.gmail.com", imapPort: 993, smtpHost: "smtp.gmail.com", smtpPort: 465 };
 
-const inputClass =
-  "comp-add-email-modal__input w-full px-3 py-2 rounded-md bg-foreground/[0.04] border border-border/50 outline-none focus:border-primary/50 placeholder:opacity-70";
-
 function openExternal(url: string) {
   void emailCtx().sdk.openExternal?.(url);
 }
@@ -96,7 +93,8 @@ export default function ConnectEmailAccount({
   const [clientSecret, setClientSecret] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [testing, setTesting] = useState(false);
+  // What the one button is doing: signing in to check, then saving.
+  const [phase, setPhase] = useState<"test" | "connect">("test");
   const [testResult, setTestResult] = useState<{ ok: boolean; steps: { step: string; ok: boolean; error?: string; count?: number; mailboxes?: string[] }[] } | null>(null);
   const { loading: oauthLoading, error: oauthError, connect: googleConnect, cancel: cancelOAuth } = useGoogleOAuthConnect();
 
@@ -107,31 +105,13 @@ export default function ConnectEmailAccount({
     setTestResult(null);
   }
 
-  async function handleTestConnection() {
-    if (!imapHost || !password) return;
-    setTesting(true);
-    setTestResult(null);
-    try {
-      const result = await invoke<typeof testResult>("email_test_connection_raw", {
-        imapHost,
-        imapPort,
-        imapSecurity,
-        username: signInName() || "",
-        password,
-      });
-      setTestResult(result);
-    } catch (err: any) {
-      setTestResult({ ok: false, steps: [{ step: "invoke", ok: false, error: err?.toString() }] });
-    } finally {
-      setTesting(false);
-    }
-  }
-
   async function handlePasswordSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!email.trim() || !password.trim()) return;
     setSubmitting(true);
+    setPhase("test");
     setError("");
+    setTestResult(null);
     const gmail = method === "gmail";
     try {
       const input: AddAccountInput = {
@@ -150,19 +130,25 @@ export default function ConnectEmailAccount({
         password: gmail ? password.replace(/\s+/g, "") : password,
       };
       await checkAddress?.(input.email);
-      // Gmail: sign in once before saving, so a password Google refuses is never
-      // kept (the custom form tests with its own Test connection button).
-      if (gmail) {
-        const test = await invoke<NonNullable<typeof testResult>>("email_test_connection_raw", {
-          imapHost: GMAIL.imapHost,
-          imapPort: GMAIL.imapPort,
-          imapSecurity: "tls",
-          username: input.username,
-          password: input.password,
-        });
-        const failed = test?.steps?.find((step) => !step.ok);
-        if (!test?.ok) throw new Error(failed?.error || "Gmail did not accept this sign-in.");
+      // Sign in once before saving, so a sign-in the mail server refuses is never
+      // kept. One button does both: a failed test connects nothing.
+      const test = await invoke<NonNullable<typeof testResult>>("email_test_connection_raw", {
+        imapHost: input.imapHost,
+        imapPort: input.imapPort,
+        imapSecurity: input.imapSecurity,
+        username: input.username,
+        password: input.password,
+      });
+      if (!test?.ok) {
+        if (gmail) {
+          const failed = test?.steps?.find((step) => !step.ok);
+          throw new Error(failed?.error || "Gmail did not accept this sign-in.");
+        }
+        // The custom form shows which step failed.
+        setTestResult(test ?? { ok: false, steps: [{ step: "test", ok: false, error: "The mail server did not answer." }] });
+        return;
       }
+      setPhase("connect");
       const account = await addAccount(input);
       await onConnected(account);
     } catch (err: any) {
@@ -208,7 +194,7 @@ export default function ConnectEmailAccount({
   const emailField = (
     <div className="comp-add-email-modal__field comp-add-email-modal__field--email">
       <label className="comp-add-email-modal__label font-medium block mb-1">Email address</label>
-      <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+      <Input
         type="email"
         value={email}
         onChange={(e) => {
@@ -216,7 +202,7 @@ export default function ConnectEmailAccount({
           onEmailChange?.(e.target.value);
         }}
         placeholder={method === "custom" ? "you@example.com" : "you@gmail.com"}
-        className={`${inputClass} comp-add-email-modal__input--email`}
+        className="comp-add-email-modal__input comp-add-email-modal__input--email"
         readOnly={!!fixedAddress}
         required
       />
@@ -226,12 +212,12 @@ export default function ConnectEmailAccount({
   const displayNameField = (
     <div className="comp-add-email-modal__field comp-add-email-modal__field--display-name">
       <label className="comp-add-email-modal__label font-medium block mb-1">Display name</label>
-      <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+      <Input
         type="text"
         value={displayName}
         onChange={(e) => setDisplayName(e.target.value)}
         placeholder="Your name (optional)"
-        className={`${inputClass} comp-add-email-modal__input--display-name`}
+        className="comp-add-email-modal__input comp-add-email-modal__input--display-name"
       />
     </div>
   );
@@ -244,14 +230,10 @@ export default function ConnectEmailAccount({
 
   const submitButton = (label: string, disabled: boolean) => (
     <div className="comp-email-connect__footer flex justify-end gap-2 pt-1">
-      <button
-        type="submit"
-        disabled={disabled}
-        className="comp-add-email-modal__submit flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground font-medium hover:opacity-90 disabled:opacity-70"
-      >
+      <Button type="submit" size="lg" disabled={disabled} className="comp-add-email-modal__submit">
         {submitting && <Loader2 size={12} className="animate-spin" />}
-        {submitting ? "Connecting…" : label}
-      </button>
+        {submitting ? (phase === "test" ? "Testing…" : "Connecting…") : label}
+      </Button>
     </div>
   );
 
@@ -310,18 +292,18 @@ export default function ConnectEmailAccount({
             </div>
             <div className="comp-add-email-modal__field comp-add-email-modal__field--password">
               <label className="comp-add-email-modal__label font-medium block mb-1">App password</label>
-              <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+              <Input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="16 characters"
-                className={`${inputClass} comp-add-email-modal__input--password`}
+                className="comp-add-email-modal__input comp-add-email-modal__input--password"
                 required
               />
             </div>
             {displayNameField}
             {errorBox}
-            {submitButton("Connect", submitting || !email.trim() || !password.trim())}
+            {submitButton("Test and connect", submitting || !email.trim() || !password.trim())}
           </form>
         )}
 
@@ -349,22 +331,19 @@ export default function ConnectEmailAccount({
             {errorBox}
             <div className="comp-email-connect__footer flex justify-end gap-2 pt-1">
               {oauthLoading && (
-                <button
-                  type="button"
-                  onClick={cancelOAuth}
-                  className="comp-add-email-modal__oauth-cancel px-3 py-1.5 rounded-md hover:bg-foreground/5"
-                >
+                <Button type="button" variant="outline" size="lg" onClick={cancelOAuth} className="comp-add-email-modal__oauth-cancel">
                   Cancel
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 type="submit"
+                size="lg"
                 disabled={oauthLoading || !email.trim() || !clientId.trim() || !clientSecret.trim()}
-                className="comp-add-email-modal__oauth flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground font-medium hover:opacity-90 disabled:opacity-70"
+                className="comp-add-email-modal__oauth"
               >
                 {oauthLoading && <Loader2 size={12} className="animate-spin" />}
                 {oauthLoading ? "Waiting for the browser…" : "Connect in browser"}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -373,12 +352,12 @@ export default function ConnectEmailAccount({
           <form className="comp-add-email-modal__form comp-email-connect__custom flex flex-col gap-3" onSubmit={handlePasswordSubmit}>
             <div className="comp-add-email-modal__field comp-add-email-modal__field--password">
               <label className="comp-add-email-modal__label font-medium block mb-1">Password</label>
-              <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+              <Input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password"
-                className={`${inputClass} comp-add-email-modal__input--password`}
+                className="comp-add-email-modal__input comp-add-email-modal__input--password"
                 required
               />
             </div>
@@ -386,16 +365,16 @@ export default function ConnectEmailAccount({
             <div className="comp-add-email-modal__conn-section grid grid-cols-[1fr_auto_auto] gap-2">
               <div className="comp-add-email-modal__field comp-add-email-modal__field--imap-host">
                 <label className="comp-add-email-modal__label font-medium block mb-1">IMAP host</label>
-                <input type="text" value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.example.com" className={`${inputClass} comp-add-email-modal__input--imap-host`} required autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+                <Input type="text" value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.example.com" className="comp-add-email-modal__input comp-add-email-modal__input--imap-host" required />
               </div>
               <div className="comp-add-email-modal__field comp-add-email-modal__field--imap-port">
                 <label className="comp-add-email-modal__label font-medium block mb-1">Port</label>
-                <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} type="number" value={imapPort} onChange={(e) => setImapPort(Number(e.target.value))} className="comp-add-email-modal__input comp-add-email-modal__input--imap-port w-20 px-3 py-2 rounded-md bg-foreground/[0.04] border border-border/50 outline-none focus:border-primary/50" />
+                <Input type="number" value={imapPort} onChange={(e) => setImapPort(Number(e.target.value))} className="comp-add-email-modal__input comp-add-email-modal__input--imap-port w-20" />
               </div>
               <div className="comp-add-email-modal__field comp-add-email-modal__field--imap-security">
                 <label className="comp-add-email-modal__label font-medium block mb-1">Security</label>
                 <Select value={imapSecurity} onValueChange={setImapSecurity}>
-                  <SelectTrigger className="comp-add-email-modal__security-select w-28 h-[38px]"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="comp-add-email-modal__security-select w-28"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="tls">SSL/TLS</SelectItem>
                     <SelectItem value="starttls">StartTLS</SelectItem>
@@ -407,16 +386,16 @@ export default function ConnectEmailAccount({
             <div className="comp-add-email-modal__conn-section grid grid-cols-[1fr_auto_auto] gap-2">
               <div className="comp-add-email-modal__field comp-add-email-modal__field--smtp-host">
                 <label className="comp-add-email-modal__label font-medium block mb-1">SMTP host</label>
-                <input type="text" value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.example.com" className={`${inputClass} comp-add-email-modal__input--smtp-host`} required autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+                <Input type="text" value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.example.com" className="comp-add-email-modal__input comp-add-email-modal__input--smtp-host" required />
               </div>
               <div className="comp-add-email-modal__field comp-add-email-modal__field--smtp-port">
                 <label className="comp-add-email-modal__label font-medium block mb-1">Port</label>
-                <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} type="number" value={smtpPort} onChange={(e) => setSmtpPort(Number(e.target.value))} className="comp-add-email-modal__input comp-add-email-modal__input--smtp-port w-20 px-3 py-2 rounded-md bg-foreground/[0.04] border border-border/50 outline-none focus:border-primary/50" />
+                <Input type="number" value={smtpPort} onChange={(e) => setSmtpPort(Number(e.target.value))} className="comp-add-email-modal__input comp-add-email-modal__input--smtp-port w-20" />
               </div>
               <div className="comp-add-email-modal__field comp-add-email-modal__field--smtp-security">
                 <label className="comp-add-email-modal__label font-medium block mb-1">Security</label>
                 <Select value={smtpSecurity} onValueChange={setSmtpSecurity}>
-                  <SelectTrigger className="comp-add-email-modal__security-select w-28 h-[38px]"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="comp-add-email-modal__security-select w-28"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="tls">SSL/TLS</SelectItem>
                     <SelectItem value="starttls">StartTLS</SelectItem>
@@ -426,16 +405,7 @@ export default function ConnectEmailAccount({
               </div>
             </div>
             <div className="comp-add-email-modal__test-section space-y-2">
-              <button
-                type="button"
-                onClick={handleTestConnection}
-                disabled={testing || !imapHost || !password}
-                className="comp-add-email-modal__test-btn flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border/50 hover:bg-foreground/5 font-medium disabled:opacity-70"
-              >
-                {testing ? <Loader2 size={13} className="animate-spin" /> : <PlugZap size={13} />}
-                {testing ? "Testing…" : "Test connection"}
-              </button>
-              {testResult && (
+              {testResult && !testResult.ok && (
                 <div className={`comp-add-email-modal__test-result px-3 py-2 rounded-md border ${testResult.ok ? "bg-green-500/10 border-green-500/20" : "bg-red-500/10 border-red-500/20"}`}>
                   {testResult.steps.map((s, i) => (
                     <div key={i} className="comp-add-email-modal__test-step flex items-center gap-1.5">
@@ -449,7 +419,7 @@ export default function ConnectEmailAccount({
               )}
             </div>
             {errorBox}
-            {submitButton("Connect", submitting || !email.trim() || !password.trim() || !testResult?.ok)}
+            {submitButton("Test and connect", submitting || !email.trim() || !password.trim() || !imapHost.trim())}
           </form>
         )}
       </div>

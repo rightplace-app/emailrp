@@ -65,7 +65,8 @@ export function parseItemId(id: string): EmailSidebarTarget {
 function accountBadges(account: Account, removedElsewhere: string[]): { badges?: SidebarItem["badges"] } {
   const badges: NonNullable<SidebarItem["badges"]> = [];
   if (removedElsewhere.some((address) => address.trim().toLowerCase() === account.email.trim().toLowerCase())) {
-    badges.push({ text: "Removed on another computer", tone: "amber", title: "Removed from this Applet on another computer. Choose Remove here or Keep above the mail." });
+    // Short: a long mark pushes the account's name out of a narrow sidebar. The title says the rest.
+    badges.push({ text: "Removed", tone: "amber", title: "Removed from this Applet on another computer. Choose Remove here or Keep above the mail." });
   }
   if (account.authStatus === "expired") {
     badges.push({ icon: "AlertTriangle", tone: "amber", title: "Sign-in expired" });

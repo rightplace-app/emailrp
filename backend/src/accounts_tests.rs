@@ -389,6 +389,45 @@ fn update_writes_a_row_that_was_taken_out_without_listing_it() {
 }
 
 #[test]
+fn a_connect_does_not_write_the_display_name() {
+    // The name and a server differ: a connect writes the server only.
+    let mut old = row(1);
+    old["display_name"] = json!("Newer name");
+    old["imap_host"] = json!("old.example.com");
+    let (out, calls) = run("updateSyncedAccount", json!({ "accountId": 7, "fields": "connection" }), World { rows: vec![old], ..world() });
+    assert_eq!(out, json!({ "written": 1 }));
+    assert_eq!(statements(&calls)[0]["sql"], "UPDATE accounts SET imap_host = ?, updated_at = ? WHERE id = ?");
+
+    // Only the name differs: nothing is written.
+    let mut named = row(1);
+    named["display_name"] = json!("Newer name");
+    let (out, calls) = run("updateSyncedAccount", json!({ "accountId": 7, "fields": "connection" }), World { rows: vec![named.clone()], ..world() });
+    assert_eq!(out, json!({ "written": 0 }));
+    assert!(!saw(&calls, "resourceDb.batch"));
+
+    // A saved edit ("all", or nothing said) does write the name.
+    for params in [json!({ "accountId": 7, "fields": "all" }), json!({ "accountId": 7 })] {
+        let (_, calls) = run("updateSyncedAccount", params, World { rows: vec![named.clone()], ..world() });
+        assert_eq!(statements(&calls)[0]["sql"], "UPDATE accounts SET display_name = ?, updated_at = ? WHERE id = ?");
+    }
+}
+
+#[test]
+fn a_connect_writes_a_missing_row_whole() {
+    let (out, calls) = run("updateSyncedAccount", json!({ "accountId": 7, "fields": "connection" }), world());
+    assert_eq!(out, json!({ "written": 1 }));
+    let sql = statements(&calls)[0]["sql"].as_str().unwrap().to_owned();
+    assert!(sql.starts_with("INSERT INTO accounts (id, address,") && sql.contains("display_name"));
+}
+
+#[test]
+fn update_refuses_an_unknown_fields_word() {
+    let (out, calls) = run_bound("updateSyncedAccount", json!({ "accountId": 7, "fields": "name" }), reply(world()));
+    assert_eq!(out.unwrap_err().code.as_deref(), Some(table::INVALID_VALUE));
+    assert!(!saw(&calls, "resourceDb.batch"));
+}
+
+#[test]
 fn update_writes_nothing_when_nothing_differs() {
     let mut equal = row(1);
     equal["sort_order"] = json!(4.0);

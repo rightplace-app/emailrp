@@ -3932,7 +3932,7 @@
       "category": "accounts",
       "permission": "email:write",
       "defaultEnabled": true,
-      "description": "Write one account's display name and server settings into the list this Email Applet shares with the person's other computers, after the account was connected or edited on this computer. Only what differs is written; no password, token or other secret. Used by the Email Applet's own page.",
+      "description": "Write one account's display name and server settings into the list this Email Applet shares with the person's other computers, after the account was connected or edited on this computer. Only what differs is written; no password, token or other secret. With fields \"connection\" (after a connect) the display name of an existing entry is left as it is. Used by the Email Applet's own page.",
       "handler": "backend",
       "scope": "resource",
       "paramsSchema": {
@@ -3940,6 +3940,10 @@
         "properties": {
           "accountId": {
             "type": "integer"
+          },
+          "fields": {
+            "type": "string",
+            "enum": ["connection", "all"]
           }
         },
         "additionalProperties": false

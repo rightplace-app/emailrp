@@ -4,7 +4,7 @@
 // themselves: each asks once ("Removed on another computer").
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { Modal } from "@rightplace/ui";
+import { Button, Modal } from "@rightplace/ui";
 import type { Account } from "./stores/emailStore";
 import type { RemovalFacts } from "./lib/accountSync";
 
@@ -135,22 +135,13 @@ export default function RemoveAccountDialog({
         </Modal.Body>
 
         <Modal.Footer className="justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            className="comp-email-remove-account__cancel px-3 py-1.5 rounded-md hover:bg-foreground/5"
-          >
+          <Button type="button" variant="outline" size="lg" onClick={onClose} disabled={busy} className="comp-email-remove-account__cancel">
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={!choice || busy}
-            className="comp-email-remove-account__submit flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-red-600 text-white font-medium hover:opacity-90 disabled:opacity-70"
-          >
+          </Button>
+          <Button type="submit" variant="destructive" size="lg" disabled={!choice || busy} className="comp-email-remove-account__submit">
             {busy && <Loader2 size={12} className="animate-spin" />}
             {busy ? "Removing…" : "Remove"}
-          </button>
+          </Button>
         </Modal.Footer>
       </form>
     </Modal>

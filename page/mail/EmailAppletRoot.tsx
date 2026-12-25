@@ -59,6 +59,8 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
   // The list this Applet shares with the person's other computers, as last read.
   const [synced, setSynced] = useState<SyncedList>({ syncOn: false, accounts: [] });
   const [removing, setRemoving] = useState<{ account: Account; facts: RemovalFacts | null } | null>(null);
+  // A removal that failed: the account is still on this computer, and the person is told.
+  const [removeError, setRemoveError] = useState<{ address: string; message: string } | null>(null);
 
   const load = useCallback(async () => {
     const resource = ctx.sdk.resource;
@@ -181,13 +183,14 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
     [ctx, resourceId, adding, loadAccounts],
   );
 
-  // Take the account's mail and sign-in off this computer.
+  // Take the account's mail and sign-in off this computer. Throws when the
+  // account was not removed. It runs while this Applet still lists the
+  // address: the app refuses the removal for an Applet that lists no address,
+  // and the account would then stay on the computer, only hidden.
   const removeLocal = useCallback(async (account: Account) => {
     const store = useEmailStore.getState();
     await store.stopSync(account.id).catch(() => {});
-    await store.removeAccount(account.id).catch((err) => {
-      console.warn("[@rightplace/email] account removal failed:", err);
-    });
+    await store.removeAccount(account.id);
     await loadAccounts().catch(() => {});
   }, [loadAccounts]);
 
@@ -202,9 +205,17 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
       kind: "email.remove-account",
     });
     if (!ok) return;
+    setRemoveError(null);
+    try {
+      await removeLocal(account);
+    } catch (err: any) {
+      // Not removed: the address stays listed, so the account is not left here unseen.
+      console.warn("[@rightplace/email] account removal failed:", err);
+      setRemoveError({ address: account.email, message: err?.message || String(err) });
+      return;
+    }
     const next = await removeAddress(ctx, resourceId, account.email);
     setState({ kind: "ready", addresses: next });
-    await removeLocal(account);
     void runSync();
   }, [ctx, resourceId, confirm, removeLocal, runSync]);
 
@@ -228,11 +239,15 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
     if (choice === "everywhere") {
       // First the mark the other computers see: if it fails, nothing else runs.
       await callEmail("setAccountListed", { address: account.email, listed: false });
+    }
+    // The account goes before the address leaves the list (see removeLocal). A
+    // failure is thrown to the window, which shows it and stays open.
+    await removeLocal(account);
+    if (choice === "everywhere") {
       const next = await removeAddress(ctx, resourceId, account.email);
       setState({ kind: "ready", addresses: next });
     }
     // "This computer only": the address stays listed and shows as not connected.
-    await removeLocal(account);
     void runSync();
   }, [removing, ctx, resourceId, removeLocal, runSync]);
 
@@ -330,6 +345,23 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
         <EmailOnboarding missingAddresses={missingAddresses} inOtherApplet={inOtherApplet} onAdd={actions.openAddEmail} />
       ) : (
         <div className="comp-email-applet__with-notices flex flex-col h-full w-full">
+          {removeError && (
+            <div
+              className="comp-email-remove-failed shrink-0 flex items-center gap-3 px-3 py-2 border-b border-border/40 bg-red-500/10"
+              role="alert"
+            >
+              <span className="comp-email-remove-failed__text flex-1 min-w-0">
+                {removeError.address} was not removed from this computer: {removeError.message}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRemoveError(null)}
+                className="comp-email-remove-failed__dismiss shrink-0 px-3 py-1 rounded-md hover:bg-foreground/10"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
           {removedElsewhere.map((address) => {
             const account = local.find((a) => sameAddress(a.email, address));
             if (!account) return null;

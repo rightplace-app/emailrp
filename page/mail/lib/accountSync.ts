@@ -141,17 +141,22 @@ export function lastSynced(resourceId: string): SyncedList {
   return entryOf(resourceId).last;
 }
 
-/** After the person connected an account here: it is listed again, with the settings that just worked. */
+/**
+ * After the person connected an account here: it is listed again, with the
+ * connection settings that just worked. The display name of an existing row is
+ * left alone: a connect does not prove it, and a form opened earlier holds an
+ * older one.
+ */
 export async function noteConnected(accountId: number, address: string): Promise<void> {
   if (!(await readList()).syncOn) return;
   await callEmail("setAccountListed", { address, listed: true });
-  await callEmail("updateSyncedAccount", { accountId });
+  await callEmail("updateSyncedAccount", { accountId, fields: "connection" });
 }
 
 /** After the person saved an edit of an account here. */
 export async function noteEdited(accountId: number): Promise<void> {
   if (!(await readList()).syncOn) return;
-  await callEmail("updateSyncedAccount", { accountId });
+  await callEmail("updateSyncedAccount", { accountId, fields: "all" });
 }
 
 export interface RemovalFacts {

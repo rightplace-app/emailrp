@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Loader2, PlugZap, CheckCircle2, XCircle, ExternalLink, Info } from "lucide-react";
 import {
+  Button,
+  Input,
   Modal,
   SegmentedToggle,
   Select,
@@ -191,7 +193,7 @@ export function EditAccountModal({
     }
   }
 
-  const inputClass = "comp-edit-account-modal__input w-full px-3 py-2 rounded-md bg-foreground/[0.04] border border-border/50 outline-none focus:border-primary/50 placeholder:opacity-70";
+  const inputClass = "comp-edit-account-modal__input";
 
   return (
     <Modal open={open} onClose={onClose} maxWidth={640}>
@@ -211,13 +213,13 @@ export function EditAccountModal({
             <label className="comp-edit-account-modal__label font-medium block mb-1">
               Display name
             </label>
-            <input
+            <Input
               type="text"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Your name"
               className={inputClass}
-              autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+             
             />
           </div>
 
@@ -299,16 +301,16 @@ export function EditAccountModal({
               <div className="comp-edit-account-modal__conn-section grid grid-cols-[1fr_auto_auto] gap-2">
                 <div className="comp-edit-account-modal__field">
                   <label className="comp-edit-account-modal__label font-medium block mb-1">IMAP host</label>
-                  <input type="text" value={imapHost} onChange={(e) => { setImapHost(e.target.value); setConnDirty(true); }} className={inputClass} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+                  <Input type="text" value={imapHost} onChange={(e) => { setImapHost(e.target.value); setConnDirty(true); }} className={inputClass} />
                 </div>
                 <div className="comp-edit-account-modal__field">
                   <label className="comp-edit-account-modal__label font-medium block mb-1">Port</label>
-                  <input type="number" value={imapPort} onChange={(e) => { setImapPort(Number(e.target.value)); setConnDirty(true); }} className={inputClass + " w-20"} />
+                  <Input type="number" value={imapPort} onChange={(e) => { setImapPort(Number(e.target.value)); setConnDirty(true); }} className={inputClass + " w-20"} />
                 </div>
                 <div className="comp-edit-account-modal__field">
                   <label className="comp-edit-account-modal__label font-medium block mb-1">Security</label>
                   <Select value={imapSecurity} onValueChange={(v) => { setImapSecurity(v); setConnDirty(true); }}>
-                    <SelectTrigger className="comp-edit-account-modal__security-select w-28 h-[38px]"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="comp-edit-account-modal__security-select w-28"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="tls">TLS</SelectItem>
                       <SelectItem value="starttls">StartTLS</SelectItem>
@@ -321,16 +323,16 @@ export function EditAccountModal({
               <div className="comp-edit-account-modal__conn-section grid grid-cols-[1fr_auto_auto] gap-2">
                 <div className="comp-edit-account-modal__field">
                   <label className="comp-edit-account-modal__label font-medium block mb-1">SMTP host</label>
-                  <input type="text" value={smtpHost} onChange={(e) => { setSmtpHost(e.target.value); setConnDirty(true); }} className={inputClass} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+                  <Input type="text" value={smtpHost} onChange={(e) => { setSmtpHost(e.target.value); setConnDirty(true); }} className={inputClass} />
                 </div>
                 <div className="comp-edit-account-modal__field">
                   <label className="comp-edit-account-modal__label font-medium block mb-1">Port</label>
-                  <input type="number" value={smtpPort} onChange={(e) => { setSmtpPort(Number(e.target.value)); setConnDirty(true); }} className={inputClass + " w-20"} />
+                  <Input type="number" value={smtpPort} onChange={(e) => { setSmtpPort(Number(e.target.value)); setConnDirty(true); }} className={inputClass + " w-20"} />
                 </div>
                 <div className="comp-edit-account-modal__field">
                   <label className="comp-edit-account-modal__label font-medium block mb-1">Security</label>
                   <Select value={smtpSecurity} onValueChange={(v) => { setSmtpSecurity(v); setConnDirty(true); }}>
-                    <SelectTrigger className="comp-edit-account-modal__security-select w-28 h-[38px]"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="comp-edit-account-modal__security-select w-28"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="tls">TLS</SelectItem>
                       <SelectItem value="starttls">StartTLS</SelectItem>
@@ -343,11 +345,11 @@ export function EditAccountModal({
               <div className="comp-edit-account-modal__conn-section grid grid-cols-2 gap-2">
                 <div className="comp-edit-account-modal__field">
                   <label className="comp-edit-account-modal__label font-medium block mb-1">Username</label>
-                  <input type="text" value={username} onChange={(e) => { setUsername(e.target.value); setConnDirty(true); }} placeholder={account.email} className={inputClass} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+                  <Input type="text" value={username} onChange={(e) => { setUsername(e.target.value); setConnDirty(true); }} placeholder={account.email} className={inputClass} />
                 </div>
                 <div className="comp-edit-account-modal__field">
                   <label className="comp-edit-account-modal__label font-medium block mb-1">Password</label>
-                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="(unchanged)" className={inputClass} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+                  <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="(unchanged)" className={inputClass} />
                 </div>
               </div>
               </>
@@ -355,7 +357,7 @@ export function EditAccountModal({
               {currentMethod === "gmail" && (
                 <div className="comp-edit-account-modal__field comp-edit-account-modal__field--app-password">
                   <label className="comp-edit-account-modal__label font-medium block mb-1">App password</label>
-                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Unchanged. Paste a new app password to replace it." className={inputClass} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+                  <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Unchanged. Paste a new app password to replace it." className={inputClass} />
                 </div>
               )}
               {currentMethod === "gmail" && (
@@ -407,21 +409,18 @@ export function EditAccountModal({
         </Modal.Body>
 
         <Modal.Footer className="justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="comp-edit-account-modal__cancel px-3 py-1.5 rounded-md hover:bg-foreground/5"
-          >
+          <Button type="button" variant="outline" size="lg" onClick={onClose} className="comp-edit-account-modal__cancel">
             Cancel
-          </button>
-          {!switching && <button
+          </Button>
+          {!switching && <Button
             type="submit"
+            size="lg"
             disabled={submitting || loadingProfiles || (isPasswordAuth && (!!password || connDirty) && !testResult?.ok)}
-            className="comp-edit-account-modal__submit flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground font-medium hover:opacity-90 disabled:opacity-70"
+            className="comp-edit-account-modal__submit"
           >
             {submitting && <Loader2 size={12} className="animate-spin" />}
             {submitting ? "Saving…" : "Save"}
-          </button>}
+          </Button>}
         </Modal.Footer>
       </form>
     </Modal>

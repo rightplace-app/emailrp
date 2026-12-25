@@ -273,9 +273,22 @@ pub fn publish(ctx: &Ctx, _: Value) -> R {
 /// Write one account's settings into its row, after the person connected it or
 /// saved an edit of it on this computer. Changes only the settings that differ;
 /// never the order and never `listed`.
+///
+/// `fields: "connection"` (after a connect) leaves the display name of an
+/// existing row alone: a connect proves the servers, ports, security and user
+/// name, not the name, and a connect form that was opened earlier would put an
+/// older name back. `"all"`, the default, is for a saved edit. A missing row is
+/// written whole either way.
 pub fn update_synced(ctx: &Ctx, params: Value) -> R {
     require_bound(ctx)?;
     table::migrate(ctx)?;
+    let connection_only = match params.get("fields").and_then(Value::as_str) {
+        None | Some("all") => false,
+        Some("connection") => true,
+        Some(other) => {
+            return Err(MethodError::coded(table::INVALID_VALUE, format!("fields is \"connection\" or \"all\", not \"{other}\".")));
+        }
+    };
     let account_id = params.get("accountId").and_then(Value::as_i64).unwrap_or(0);
     let Some(account) = db::query(ctx, SQL_LIST_ACCOUNTS, vec![])?.into_iter().find(|a| a.get("id").and_then(Value::as_i64) == Some(account_id)) else {
         return Err(MethodError::coded(scope::NOT_IN_ACCOUNT, format!("Account {account_id} is not on this device.")));
@@ -296,6 +309,7 @@ pub fn update_synced(ctx: &Ctx, params: Value) -> R {
                 .iter()
                 .copied()
                 .zip(&values)
+                .filter(|(name, _)| !(connection_only && *name == "display_name"))
                 .filter(|(name, value)| SETTINGS.contains(name) && !same(col(row, name), value))
                 .collect();
             if changed.is_empty() {
