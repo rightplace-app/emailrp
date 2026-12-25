@@ -4751,10 +4751,13 @@
   ],
   "toolVersion": "2026-06-06-000001",
   "events": {
-    "publishes": [],
+    "publishes": [
+      "@rightplace/email.sharedSettingChanged"
+    ],
     "subscribes": [
       "resource-updated",
-      "email-sync"
+      "email-sync",
+      "@rightplace/email.sharedSettingChanged"
     ]
   },
   "outboundUrl": [],
@@ -4776,8 +4779,8 @@
   "skills": [
     {
       "id": "compose-email",
-      "title": "Compose an Email",
-      "description": "Assemble a SendEmailInput payload (to / cc / bcc / subject / bodyText / bodyHtml) ready to hand to `@rightplace/email.send` for an Email Applet, which sends from its one account. Pure composition; no transport.",
+      "title": "Draft an email to someone",
+      "description": "Writes the recipients, subject and body of a new email or reply so you can review it before anything is sent. Use for \"draft an email to Sam about the delay\", \"write a reply to this message\", \"prepare a follow-up mail\".",
       "path": "skills/compose-email.md",
       "requires": [
         {
@@ -4790,8 +4793,8 @@
     },
     {
       "id": "find-email",
-      "title": "Find Email",
-      "description": "Find messages by words (`search`), by sender, recipient, subject, date, unread, starred or attachments (`searchAdvanced`), or on the mail server with Gmail syntax (`searchServer`); read a mailbox as a table and fill the user's own columns (`listTable`, `setTableValue`).",
+      "title": "Find an email",
+      "description": "Finds messages by words, sender, recipient, subject, date, unread, starred or attachments, also on the mail server, and shows a mailbox as a table. Use for \"find a mail I sent last week\", \"what did Anna write about the invoice?\", \"mails with attachments from March\".",
       "path": "skills/find-email.md",
       "requires": [
         {
@@ -4822,8 +4825,8 @@
     },
     {
       "id": "inspect-inbox",
-      "title": "Inspect the Inbox",
-      "description": "List thread summaries, fetch a message's headers/metadata, or trigger a sync for an Email Applet's accounts — read-only inspection keyed by mailboxId / messageId. No mutation.",
+      "title": "Check, read and sort my inbox",
+      "description": "Shows the newest mail, opens a message and pulls in new mail; can also mark, star, move, save drafts or, after you confirm, delete. Use for \"any new emails?\", \"open the latest message\", \"refresh my inbox\", \"archive these\".",
       "path": "skills/inspect-inbox.md",
       "requires": [
         {
@@ -4839,8 +4842,8 @@
     },
     {
       "id": "send-via-smtp",
-      "title": "Send an Email via SMTP",
-      "description": "Hand a SendEmailInput { to[], subject, bodyText/bodyHtml, ... } to `@rightplace/email.send` for an Email Applet, which delivers from the chosen account (`input.accountId`, filled when the Applet holds one) via SMTP (or OAuth2) and appends a copy to the IMAP Sent folder. Returns null. Outward-facing — confirm first.",
+      "title": "Send a written email",
+      "description": "Delivers an email that is already drafted, reply or new, from your account after you confirm. Use for \"send it\", \"go ahead and mail that to Claudia\", \"send the reply now\".",
       "path": "skills/send-via-smtp.md",
       "requires": [
         {

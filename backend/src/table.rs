@@ -8,7 +8,7 @@
 //! account's address and the mail's own identity: Gmail's thread id, or for
 //! other providers the Message-ID of one of the thread's messages.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rp_applet_guest::{Ctx, MethodError};
 use serde_json::{json, Map, Value};
@@ -35,6 +35,8 @@ const DEFAULT_LIMIT: i64 = 100;
 /// Bound values per `IN (...)` list; also keeps each read under the row cap.
 const CHUNK: usize = 400;
 const THREAD_CHUNK: usize = 20;
+/// The first message a reply's References names.
+const ROOT: &str = "substr(\"references\", 1, instr(\"references\" || ' ', ' ') - 1)";
 
 pub const NEEDS_APPLET: &str = "EMAIL_TABLE_NEEDS_APPLET";
 pub const UNKNOWN_COLUMN: &str = "EMAIL_TABLE_UNKNOWN_COLUMN";
@@ -181,6 +183,11 @@ fn marks(n: usize) -> String {
 }
 
 /// The keys a value of each thread may be stored under, the one to write first.
+///
+/// Outside Gmail these are the thread's messages, those this device does not
+/// have included: a reply names them in its headers. The conversation's first
+/// message comes first, so two devices that hold different parts of it write
+/// the same row.
 fn conversation_keys(ctx: &Ctx, thread_ids: &[i64]) -> Result<HashMap<i64, Vec<String>>, MethodError> {
     let mut out: HashMap<i64, Vec<String>> = HashMap::new();
     let mut plain: Vec<i64> = Vec::new();
@@ -196,12 +203,17 @@ fn conversation_keys(ctx: &Ctx, thread_ids: &[i64]) -> Result<HashMap<i64, Vec<S
     }
     for chunk in plain.chunks(THREAD_CHUNK) {
         let sql = format!(
-            "SELECT thread_id, message_id FROM message WHERE thread_id IN ({}) AND message_id IS NOT NULL AND message_id <> '' ORDER BY date, message_id LIMIT 1000",
+            "SELECT thread_id, message_id, in_reply_to, \"references\" FROM message WHERE thread_id IN ({}) AND message_id IS NOT NULL AND message_id <> '' ORDER BY date, message_id LIMIT 1000",
             marks(chunk.len())
         );
+        let mut seen: HashSet<(i64, String)> = HashSet::new();
         for row in db::query(ctx, &sql, chunk.iter().map(|id| json!(id)).collect())? {
-            if let (Some(id), Some(message)) = (row["thread_id"].as_i64(), row["message_id"].as_str()) {
-                out.entry(id).or_default().push(format!("m:{message}"));
+            let Some(id) = row["thread_id"].as_i64() else { continue };
+            let named = text(&row, "references").split_whitespace().chain(text(&row, "in_reply_to").split_whitespace());
+            for message in named.filter(|m| m.starts_with('<')).chain([text(&row, "message_id")]) {
+                if seen.insert((id, message.to_owned())) {
+                    out.entry(id).or_default().push(format!("m:{message}"));
+                }
             }
         }
     }
@@ -218,10 +230,12 @@ fn values_of(ctx: &Ctx, account: &str, thread_ids: &[i64]) -> Result<HashMap<i64
         return Ok(out);
     }
     let keys = conversation_keys(ctx, thread_ids)?;
-    let mut owner: HashMap<&str, i64> = HashMap::new();
+    // Replies whose first message is not here can be separate threads of one
+    // conversation: each shows its value.
+    let mut owner: HashMap<&str, Vec<i64>> = HashMap::new();
     for (id, list) in &keys {
         for key in list {
-            owner.insert(key, *id);
+            owner.entry(key).or_default().push(*id);
         }
     }
     let all: Vec<&str> = owner.keys().copied().collect();
@@ -231,7 +245,7 @@ fn values_of(ctx: &Ctx, account: &str, thread_ids: &[i64]) -> Result<HashMap<i64
         json!([account, json!(all).to_string()]),
     )?;
     for row in rows {
-        if let Some(id) = owner.get(text(&row, "conversation")) {
+        for id in owner.get(text(&row, "conversation")).into_iter().flatten() {
             let values = out.entry(*id).or_default();
             if row["value"].is_null() {
                 values.remove(text(&row, "column_id"));
@@ -255,31 +269,44 @@ fn column_values(ctx: &Ctx, column_id: &str, account: &str, account_id: i64) -> 
     let threads = threads_of(ctx, account_id, &conversations)?;
     let mut current: BTreeMap<i64, Option<&str>> = BTreeMap::new();
     for row in &rows {
-        if let Some(id) = threads.get(text(row, "conversation")) {
+        for id in threads.get(text(row, "conversation")).into_iter().flatten() {
             current.insert(*id, row["value"].as_str());
         }
     }
     Ok(current.into_iter().rev().filter_map(|(id, value)| Some((id, value?.to_owned()))).collect())
 }
 
-/// This device's thread id of each conversation it has.
-fn threads_of(ctx: &Ctx, account_id: i64, conversations: &[&str]) -> Result<HashMap<String, i64>, MethodError> {
-    let mut found: HashMap<String, i64> = HashMap::new();
-    for (prefix, sql_head) in [
-        ("g:", "SELECT id AS thread_id, gmail_thread_id AS k FROM thread WHERE account_id = ? AND gmail_thread_id IN"),
-        ("m:", "SELECT thread_id, message_id AS k FROM message WHERE account_id = ? AND message_id IN"),
-    ] {
-        let ids: Vec<&str> = conversations.iter().filter_map(|c| c.strip_prefix(prefix)).collect();
+/// This device's threads of each conversation it has.
+fn threads_of(ctx: &Ctx, account_id: i64, conversations: &[&str]) -> Result<HashMap<String, Vec<i64>>, MethodError> {
+    let mut found: HashMap<String, Vec<i64>> = HashMap::new();
+    let mut find = |prefix: &str, ids: &[&str], sql_head: &str, tail: &str| -> Result<(), MethodError> {
         for chunk in ids.chunks(CHUNK) {
             let mut args = vec![json!(account_id)];
             args.extend(chunk.iter().map(|k| json!(k)));
-            for row in db::query(ctx, &format!("{sql_head} ({}) LIMIT 1000", marks(chunk.len())), args)? {
+            for row in db::query(ctx, &format!("{sql_head} ({}) {tail} LIMIT 1000", marks(chunk.len())), args)? {
                 if let (Some(id), Some(k)) = (row["thread_id"].as_i64(), row["k"].as_str()) {
-                    found.insert(format!("{prefix}{k}"), id);
+                    let threads = found.entry(format!("{prefix}{k}")).or_default();
+                    if !threads.contains(&id) {
+                        threads.push(id);
+                    }
                 }
             }
         }
-    }
+        Ok(())
+    };
+    let gmail: Vec<&str> = conversations.iter().filter_map(|c| c.strip_prefix("g:")).collect();
+    find("g:", &gmail, "SELECT id AS thread_id, gmail_thread_id AS k FROM thread WHERE account_id = ? AND gmail_thread_id IN", "")?;
+    let messages: Vec<&str> = conversations.iter().filter_map(|c| c.strip_prefix("m:")).collect();
+    find("m:", &messages, "SELECT thread_id, message_id AS k FROM message WHERE account_id = ? AND message_id IN", "")?;
+    // The message itself is not on this device: its replies name it, a direct
+    // one in In-Reply-To, a later one at the start of its References.
+    find("m:", &messages, "SELECT thread_id, in_reply_to AS k FROM message WHERE account_id = ? AND in_reply_to IN", "GROUP BY 1, 2")?;
+    find(
+        "m:",
+        &messages,
+        &format!("SELECT thread_id, {ROOT} AS k FROM message WHERE account_id = ? AND \"references\" <> '' AND {ROOT} IN"),
+        "GROUP BY 1, 2",
+    )?;
     Ok(found)
 }
 

@@ -13,6 +13,7 @@ import { Provider, createStore } from "jotai";
 import { Loader2, Mail, Plus } from "lucide-react";
 import { useConfirm } from "@rightplace/ui";
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
+import { callMethod } from "./lib/host";
 import { useEmailStore, type Account } from "./stores/emailStore";
 import { bindSelectionAtom, setBoundAccountsAtom } from "./stores/emailAtoms";
 import EmailAppletPage from "./EmailAppletPage";
@@ -94,6 +95,11 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
 
   useEffect(() => {
     void load();
+    // Reading the columns creates their database. Core turns syncing on only
+    // when it exists, and the table view may never have been opened.
+    void callMethod("listTableColumns").catch((err) => {
+      console.warn("[@rightplace/email] columns database not ready:", err);
+    });
     // Remove accounts that no Email Applet lists any more; then the shared list.
     void reconcileAccounts(ctx)
       .catch((err) => {
