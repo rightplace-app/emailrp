@@ -246,6 +246,17 @@ fn a_failing_read_is_returned_and_nothing_is_guessed() {
     assert_eq!(out.unwrap_err().message, "no status");
 }
 
+/// What 1.0.0-rc.21 answers a method that asks for the sync status (seen in its log, 2026-12-25).
+#[test]
+fn list_says_unknown_when_the_app_does_not_let_a_method_ask_for_the_sync_status() {
+    let (out, _) = run_bound("listSyncedAccounts", json!({}), |op, p| match op {
+        "resourceSync.status" => Err(("stale_context".into(), "privileged host operation is not admitted".into())),
+        _ => reply(World { rows: vec![row(1)], ..world() })(op, p),
+    });
+    let out = out.unwrap();
+    assert_eq!((out["syncOn"].clone(), state(&out)), (Value::Null, "connected"));
+}
+
 #[test]
 fn the_account_list_needs_an_applet() {
     set_op_handler(|op, _| panic!("unexpected op {op}"));

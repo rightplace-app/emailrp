@@ -3772,7 +3772,7 @@
       "category": "accounts",
       "permission": "email:read",
       "defaultEnabled": true,
-      "description": "The email accounts this Email Applet lists, with their server settings and whether each is connected on this computer. No password or token is included. `state` says where an account stands here: `connected`; `not_connected` (listed, not signed in on this computer); `removed_elsewhere` (taken out of the Applet on another computer, still connected here); `adopt`, `drop`, `elsewhere` and `gone` are steps the Applet's own page finishes or shows. `listed` false means the account was taken out of the Applet. `syncOn` says whether the Applet's sync is on.",
+      "description": "The email accounts this Email Applet lists, with their server settings and whether each is connected on this computer. No password or token is included. `state` says where an account stands here: `connected`; `not_connected` (listed, not signed in on this computer); `removed_elsewhere` (taken out of the Applet on another computer, still connected here); `adopt`, `drop`, `elsewhere` and `gone` are steps the Applet's own page finishes or shows. `listed` false means the account was taken out of the Applet. `syncOn` says whether the Applet's sync is on (null when this app does not tell a method).",
       "handler": "backend",
       "scope": "resource",
       "paramsSchema": {
@@ -3784,7 +3784,10 @@
         "type": "object",
         "properties": {
           "syncOn": {
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "accounts": {
             "type": "array",

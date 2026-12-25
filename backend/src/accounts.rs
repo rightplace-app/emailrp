@@ -147,7 +147,14 @@ pub fn list_synced(ctx: &Ctx, _: Value) -> R {
     } else {
         HashSet::new()
     };
-    let sync_on = ctx.op("resourceSync.status", json!({}))?.get("enabled").and_then(Value::as_bool).unwrap_or(false);
+    // Whether the Applet's sync is on. An app that does not let a method ask (1.0.0-rc.21 admits
+    // `resourceSync.status` from the page only) gives null, "unknown": the page then asks the app itself.
+    let status: Result<Value, MethodError> = ctx.op("resourceSync.status", json!({})).map_err(Into::into);
+    let sync_on = match status {
+        Ok(status) => json!(status.get("enabled").and_then(Value::as_bool).unwrap_or(false)),
+        Err(err) if err.message.contains("not admitted") => Value::Null,
+        Err(err) => return Err(err),
+    };
     let accounts: Vec<Value> = rows
         .iter()
         .map(|r| {

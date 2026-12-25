@@ -13,6 +13,7 @@
 // page is as it was before accounts travelled.
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
 import { callEmail } from "./emailMethods";
+import { emailCtx } from "./host";
 import { addAddress, connectInFlight, removeAddress } from "./accountBinding";
 
 export type SyncedState =
@@ -65,9 +66,22 @@ function entryOf(resourceId: string): Entry {
   return entry;
 }
 
-function readList(): Promise<SyncedList> {
-  return callEmail<SyncedList>("listSyncedAccounts");
+/**
+ * The shared list. Whether the Applet's sync is on comes with it where the app
+ * lets a method ask; otherwise (1.0.0-rc.21) the page asks the app itself. If
+ * neither can say, sync counts as off: nothing is written and nothing adopted.
+ */
+export async function readSyncedList(): Promise<SyncedList> {
+  const list = await callEmail<{ syncOn: boolean | null; accounts: SyncedAccount[] }>("listSyncedAccounts");
+  if (typeof list.syncOn === "boolean") return { syncOn: list.syncOn, accounts: list.accounts };
+  const sync = (emailCtx().sdk as unknown as { resourceSync?: { status?(): Promise<{ enabled?: boolean }> } }).resourceSync;
+  const status = await sync?.status?.().catch((err) => {
+    console.warn("[@rightplace/email] sync status not read:", err);
+    return null;
+  });
+  return { syncOn: status?.enabled === true, accounts: list.accounts };
 }
+const readList = readSyncedList;
 
 /**
  * Bring this computer and the shared list together. `publish`: also put this

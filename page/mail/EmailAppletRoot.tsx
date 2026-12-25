@@ -31,6 +31,7 @@ import { EmailAppletActionsContext, type EmailAppletActions } from "./lib/applet
 import {
   noteConnected,
   noteEdited,
+  readSyncedList,
   removalFacts,
   syncAccounts,
   type RemovalFacts,
@@ -210,7 +211,7 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
   const removeFromApplet = useCallback(async (account: Account) => {
     // While the Applet syncs, the person says where it is removed. If that
     // cannot be read, nothing about other computers is assumed.
-    const list = await callEmail<SyncedList>("listSyncedAccounts").catch((err) => {
+    const list = await readSyncedList().catch((err) => {
       console.warn("[@rightplace/email] account sync skipped:", err);
       return null;
     });
