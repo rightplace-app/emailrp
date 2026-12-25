@@ -248,6 +248,45 @@ fn two_devices_keep_one_value_per_conversation() {
     assert_eq!(ids(&ctx, one(stage, "Todo|Done"), by_stage), Vec::<i64>::new());
 }
 
+/// A device that holds only newer mail of a thread still finds the value: its
+/// replies name the messages it does not have.
+#[test]
+fn a_value_follows_the_conversation_to_a_device_without_its_first_message() {
+    let ctx = applet();
+    let mail = |sql: &str| ctx.op("mail.dbQuery", json!({ "sql": sql, "params": [] })).map(|_| ()).unwrap();
+    let stage = call(&ctx, "saveTableColumn", json!({ "name": "Stage", "type": "select", "options": ["Todo", "Done"] }));
+    let stage = stage["id"].as_str().unwrap();
+    let rows = || ctx.op("resourceDb.query", json!({ "sql": "SELECT conversation, value FROM cell_values ORDER BY conversation", "params": [] })).unwrap();
+    let shown = || call(&ctx, "listTable", json!({ "mailboxId": 3 }))["threads"][1]["values"].clone();
+    let by_stage = json!({ "columnId": stage, "direction": "asc" });
+
+    // The other device has the first message and stored its value under it.
+    ctx.op("resourceDb.batch", json!({ "statements": [{ "sql": "INSERT INTO cell_values VALUES (?, ?, ?, ?, ?, ?)",
+        "params": [format!("{stage}|me@example.com|m:<root@x>"), stage, "me@example.com", "m:<root@x>", "Todo", 5] }] })).unwrap();
+    assert_eq!(shown(), json!({}));
+
+    // Named by the whole chain, by its first entry, and by In-Reply-To alone.
+    for headers in ["\"references\" = '<root@x> <mid@x>', in_reply_to = '<mid@x>'", "\"references\" = '<root@x>', in_reply_to = NULL", "\"references\" = NULL, in_reply_to = '<root@x>'"] {
+        mail(&format!("UPDATE message SET {headers} WHERE id = 110"));
+        assert_eq!(shown(), json!({ stage: "Todo" }), "{headers}");
+        assert_eq!(ids(&ctx, one(stage, "Todo"), by_stage.clone()), vec![11], "{headers}");
+    }
+
+    // A change here goes to the same row, and a new value starts under the first message.
+    call(&ctx, "setTableValue", json!({ "threadId": 11, "columnId": stage, "value": "Done" }));
+    assert_eq!(rows(), json!([{ "conversation": "m:<root@x>", "value": "Done" }]));
+    ctx.op("resourceDb.batch", json!({ "statements": [{ "sql": "DELETE FROM cell_values", "params": [] }] })).unwrap();
+    call(&ctx, "setTableValue", json!({ "threadId": 11, "columnId": stage, "value": "Todo" }));
+    assert_eq!(rows(), json!([{ "conversation": "m:<root@x>", "value": "Todo" }]));
+
+    // Without the first message two replies can be two threads here: both are that conversation.
+    mail("UPDATE message SET \"references\" = '<root@x>' WHERE id = 120");
+    mail("UPDATE thread SET gmail_thread_id = NULL WHERE id = 12");
+    assert_eq!(ids(&ctx, one(stage, "Todo"), Value::Null), vec![12, 11]);
+    let all = call(&ctx, "listTable", json!({ "mailboxId": 3 }));
+    assert_eq!(all["threads"][0]["values"], json!({ stage: "Todo" }));
+}
+
 #[test]
 fn columns_need_an_applet() {
     applet();
