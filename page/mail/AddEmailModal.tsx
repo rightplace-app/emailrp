@@ -9,6 +9,7 @@ import { ArrowLeft, CheckCircle2, ChevronRight, KeyRound, Mail, Server } from "l
 import type { Account } from "./stores/emailStore";
 import ConnectEmailAccount, { type Method } from "./ConnectEmailAccount";
 import { beginConnect, endConnect } from "./lib/accountBinding";
+import type { SyncedAccount } from "./lib/accountSync";
 
 type Step = "method" | "details" | "done";
 
@@ -51,9 +52,11 @@ export interface AddEmailModalProps {
   fixedAddress?: string | null;
   /** Start at the details step with this method (switching an account's method). */
   initialMethod?: Method | null;
+  /** The address as another computer connected it: its settings fill the form. Never a secret. */
+  prefill?: SyncedAccount | null;
 }
 
-export default function AddEmailModal({ open, onClose, onConnected, checkAddress, fixedAddress = null, initialMethod = null }: AddEmailModalProps) {
+export default function AddEmailModal({ open, onClose, onConnected, checkAddress, fixedAddress = null, initialMethod = null, prefill = null }: AddEmailModalProps) {
   const [step, setStep] = useState<Step>("method");
   const [method, setMethod] = useState<Method>("gmail");
   const [connected, setConnected] = useState<Account | null>(null);
@@ -164,6 +167,7 @@ export default function AddEmailModal({ open, onClose, onConnected, checkAddress
               variant="modal"
               method={method}
               fixedAddress={fixedAddress}
+              prefill={prefill}
               checkAddress={checkAddress}
               onConnected={async (account) => {
                 await onConnected(account);

@@ -14,6 +14,7 @@ import { emailCtx, invoke } from "../mail/lib/host";
 import { connectErrorMessage } from "../mail/lib/connectErrors";
 import { useEmailAppletActions } from "../mail/lib/appletActions";
 import type { Method } from "../mail/ConnectEmailAccount";
+import { methodOf } from "../mail/lib/connectMethod";
 
 const GMAIL = { imapHost: "imap.gmail.com", imapPort: 993, smtpHost: "smtp.gmail.com", smtpPort: 465 };
 
@@ -25,9 +26,7 @@ const METHOD_LABELS: Record<Method, string> = {
 
 /** How an account signs in today, as one of the Add email methods. */
 export function accountMethod(account: Account): Method {
-  if (account.authMethod === "oauth2") return "google-client";
-  if (account.provider === "gmail") return "gmail";
-  return "custom";
+  return methodOf(account.provider, account.authMethod);
 }
 
 const GOOGLE_APP_PASSWORDS_URL = "https://myaccount.google.com/apppasswords";
@@ -176,6 +175,8 @@ export function EditAccountModal({
       }
       await invoke("email_update_account", { accountId: account.id, input });
       await loadAccounts();
+      // The person changed this account here: its row in the Applet's shared list follows.
+      void actions?.accountEdited(account.id);
       onClose();
       // New sign-in details: fetch the mailbox list again and resume syncing
       // (a failure shows in the footer).

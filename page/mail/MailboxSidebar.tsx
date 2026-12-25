@@ -70,6 +70,7 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const actions = useEmailAppletActions();
   const missingAddresses = actions?.missingAddresses ?? [];
+  const removedElsewhere = actions?.removedElsewhere ?? [];
 
   // Start email services once an account is known
   useEffect(() => {
@@ -217,9 +218,10 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
     errorCount: errors.length,
     errorsActive,
     missingAddresses,
+    removedElsewhere,
     refreshing,
     isHidden: (mb) => isImapNamespace(mb.name),
-  }), [accounts, orderedMailboxes, loading, collapsed, selectedMailboxId, selectedAccountId, overviewActive, errors.length, errorsActive, missingAddresses, refreshing]);
+  }), [accounts, orderedMailboxes, loading, collapsed, selectedMailboxId, selectedAccountId, overviewActive, errors.length, errorsActive, missingAddresses, removedElsewhere, refreshing]);
 
   const onAction = (action: SidebarAction, host: { presentMenu(token: string, items: ContextMenuItem[]): void }) => {
     switch (action.type) {
@@ -418,6 +420,14 @@ export default function MailboxSidebar({ onHostSidebar }: { onHostSidebar?: (sho
                       <span className="font-medium truncate flex-1">
                         {account.displayName || account.email}
                       </span>
+                      {removedElsewhere.some((address) => address.trim().toLowerCase() === account.email.trim().toLowerCase()) && (
+                        <span
+                          className="comp-messages-view__removed-badge shrink-0 text-[11px] text-amber-500"
+                          title="Removed from this Applet on another computer. Choose Remove here or Keep above the mail."
+                        >
+                          Removed on another computer
+                        </span>
+                      )}
                       {account.authStatus === "expired" && (
                         <AlertTriangle
                           size={12}

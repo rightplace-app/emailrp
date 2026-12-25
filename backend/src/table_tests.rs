@@ -44,7 +44,7 @@ INSERT INTO message_tag VALUES (100, 5);
 INSERT INTO message_fts(rowid, subject, from_name) VALUES (100, 'Invoice 100%', 'Acme'), (110, 'Lunch', 'bob'), (120, 'Weekly', NULL);
 ";
 
-fn run(conn: &Connection, sql: &str, params: &Value) -> Result<Vec<Value>, String> {
+pub(crate) fn run(conn: &Connection, sql: &str, params: &Value) -> Result<Vec<Value>, String> {
     let args: Vec<Sql> = params
         .as_array()
         .into_iter()
@@ -95,8 +95,13 @@ fn applet_of(addresses: Value) -> Ctx {
             "mail.saveAttachment" | "mail.removeDraftAttachment" | "mail.syncMailbox" | "mail.fetchBody" | "mail.connProfiles" => Ok(p.clone()),
             "mail.dbQuery" => run(&mail, sql, &p["params"]).map(|rows| json!({ "rows": rows })).map_err(fail),
             "resourceDb.migrate" => {
-                if run(&own, "SELECT 1 FROM sqlite_master WHERE name = 'cell_values'", &json!([])).unwrap().is_empty() {
-                    own.execute_batch(p["migrations"][0]["sql"].as_str().unwrap()).unwrap();
+                // A ledger by id, as Core keeps one: each migration runs once.
+                own.execute_batch("CREATE TABLE IF NOT EXISTS applied (id TEXT PRIMARY KEY)").unwrap();
+                for m in p["migrations"].as_array().unwrap() {
+                    if run(&own, "SELECT 1 FROM applied WHERE id = ?", &json!([m["id"]])).unwrap().is_empty() {
+                        own.execute_batch(m["sql"].as_str().unwrap()).unwrap();
+                        run(&own, "INSERT INTO applied VALUES (?)", &json!([m["id"]])).unwrap();
+                    }
                 }
                 Ok(Value::Null)
             }

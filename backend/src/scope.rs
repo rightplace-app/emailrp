@@ -21,6 +21,7 @@ use serde_json::{json, Value};
 const UNSCOPED: &[&str] = &[
     "extractKnowledge", "health", "getResourceContext", "listViews", "saveView", "deleteView",
     "listTableColumns", "saveTableColumn", "deleteTableColumn", "listAccounts", "listDeviceAccounts",
+    "listSyncedAccounts", "publishAccounts", "setAccountListed",
     "openCompose", "startServices", "setViewActive", "setSyncPaused", "testConnectionRaw",
     "listSignatures", "accountSignatures", "createSignature", "updateSignature", "deleteSignature", "assignSignature",
 ];
@@ -76,6 +77,19 @@ pub fn config_addresses(config: &Value) -> Vec<String> {
         .unwrap_or_default();
     out.sort();
     out.dedup();
+    out
+}
+
+/// The addresses a Resource config lists, in the order it lists them: trimmed,
+/// lower-cased, the first occurrence of each.
+pub fn config_addresses_in_order(config: &Value) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for address in config.get("emailAddresses").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+        let address = address.trim().to_lowercase();
+        if !address.is_empty() && !out.contains(&address) {
+            out.push(address);
+        }
+    }
     out
 }
 

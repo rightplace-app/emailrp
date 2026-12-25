@@ -3768,6 +3768,281 @@
       ]
     },
     {
+      "name": "@rightplace/email.listSyncedAccounts",
+      "category": "accounts",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "The email accounts this Email Applet lists, with their server settings and whether each is connected on this computer. No password or token is included. `state` says where an account stands here: `connected`; `not_connected` (listed, not signed in on this computer); `removed_elsewhere` (taken out of the Applet on another computer, still connected here); `adopt`, `drop`, `elsewhere` and `gone` are steps the Applet's own page finishes or shows. `listed` false means the account was taken out of the Applet. `syncOn` says whether the Applet's sync is on.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "syncOn": {
+            "type": "boolean"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "authMethod": {
+                  "type": "string"
+                },
+                "imapHost": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "imapPort": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "imapSecurity": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "smtpHost": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "smtpPort": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "smtpSecurity": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "username": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "listed": {
+                  "type": "boolean"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "adopt",
+                    "elsewhere",
+                    "connected",
+                    "not_connected",
+                    "gone",
+                    "drop",
+                    "removed_elsewhere"
+                  ]
+                }
+              },
+              "required": [
+                "address",
+                "displayName",
+                "provider",
+                "authMethod",
+                "imapHost",
+                "imapPort",
+                "imapSecurity",
+                "smtpHost",
+                "smtpPort",
+                "smtpSecurity",
+                "username",
+                "listed",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "syncOn",
+          "accounts"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.publishAccounts",
+      "category": "accounts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Put the accounts this computer has connected for this Email Applet, with their server settings, into the list the Applet shares with the person's other computers. Only an account that is not in the list yet is written; an account already there is not changed. No password, token or other secret is written. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "written": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "written"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "safety:write",
+        "kind:action"
+      ]
+    },
+    {
+      "name": "@rightplace/email.updateSyncedAccount",
+      "category": "accounts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Write one account's display name and server settings into the list this Email Applet shares with the person's other computers, after the account was connected or edited on this computer. Only what differs is written; no password, token or other secret. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "written": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "written"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "safety:write",
+        "kind:action"
+      ]
+    },
+    {
+      "name": "@rightplace/email.setAccountListed",
+      "category": "accounts",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Mark an address in the list this Email Applet shares with the person's other computers as taken out of the Applet (`listed: false`) or as listed again (`listed: true`). It removes no account and no mail. Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320
+          },
+          "listed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "address",
+          "listed"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "safety:write",
+        "kind:action"
+      ]
+    },
+    {
+      "name": "@rightplace/email.accountRemovalFacts",
+      "category": "accounts",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "What removing an account from this computer would lose for good: the number of drafts whose last changes are not saved at the mail provider (`unsavedDrafts`), and the number of messages that have not gone out yet (`waitingToSend`; null when this app cannot count them). Used by the Email Applet's own page.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "unsavedDrafts": {
+            "type": "integer"
+          },
+          "waitingToSend": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "unsavedDrafts",
+          "waitingToSend"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
       "name": "@rightplace/email.connectGoogle",
       "category": "accounts",
       "permission": "email:write",
@@ -4430,6 +4705,7 @@
     "@rightplace/email.getOverview",
     "@rightplace/email.getTimeseries",
     "@rightplace/email.listAccounts",
+    "@rightplace/email.listSyncedAccounts",
     "@rightplace/email.listMailboxes",
     "@rightplace/email.listMessages",
     "@rightplace/email.getBody",
@@ -4580,7 +4856,8 @@
         "tables": {
           "include": [
             "table_columns",
-            "cell_values"
+            "cell_values",
+            "accounts"
           ],
           "policies": {
             "table_columns": {
@@ -4588,6 +4865,10 @@
               "merge": "field-lww-preserve-loser"
             },
             "cell_values": {
+              "identity": "natural-key",
+              "merge": "field-lww-preserve-loser"
+            },
+            "accounts": {
               "identity": "natural-key",
               "merge": "field-lww-preserve-loser"
             }
