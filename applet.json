@@ -4468,10 +4468,13 @@
   ],
   "toolVersion": "2026-06-06-000001",
   "events": {
-    "publishes": [],
+    "publishes": [
+      "@rightplace/email.sharedSettingChanged"
+    ],
     "subscribes": [
       "resource-updated",
-      "email-sync"
+      "email-sync",
+      "@rightplace/email.sharedSettingChanged"
     ]
   },
   "outboundUrl": [],
