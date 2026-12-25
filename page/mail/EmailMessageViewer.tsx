@@ -17,6 +17,7 @@ import {
   ResizeHandle,
   useResize,
   useConfirm,
+  useToast,
   SegmentedToggle,
 } from "@rightplace/ui";
 import { emailCtx } from "./lib/host";
@@ -1989,20 +1990,60 @@ function ThreadMessageItem({
 }) {
   const fromName = senderName(msg.fromName, msg.fromAddress);
 
-  // Load this message's attachments once expanded, to show under the body.
+  // Load this message's attachments once expanded, to show under the body: the
+  // files the message lists, most of them still on the server, or the stored
+  // ones of a message without that list.
   const getAttachments = useEmailStore((s) => s.getAttachments);
+  const listAttachmentParts = useEmailStore((s) => s.listAttachmentParts);
+  const fetchAttachment = useEmailStore((s) => s.fetchAttachment);
+  const setOfflineCachePin = useEmailStore((s) => s.setOfflineCachePin);
+  const saveAttachmentToDisk = useEmailStore((s) => s.saveAttachmentToDisk);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [parts, setParts] = useState<AttachmentPart[]>([]);
+  const [downloadingPart, setDownloadingPart] = useState<string | null>(null);
+  const showToast = useToast();
   useEffect(() => {
     if (isCollapsed || !msg.hasAttachments) {
       setAttachments([]);
+      setParts([]);
       return;
     }
     let cancelled = false;
-    getAttachments(msg.id)
-      .then((a) => { if (!cancelled) setAttachments(a); })
-      .catch(() => {});
+    Promise.all([getAttachments(msg.id), listAttachmentParts(msg.id)])
+      .then(([stored, listed]) => {
+        if (cancelled) return;
+        setAttachments(stored);
+        setParts(listed);
+      })
+      .catch((err) => console.error("[email] Failed to list attachments:", err));
     return () => { cancelled = true; };
-  }, [msg.id, msg.hasAttachments, isCollapsed, getAttachments]);
+  }, [msg.id, msg.hasAttachments, isCollapsed, getAttachments, listAttachmentParts]);
+
+  const downloadPart = async (part: AttachmentPart) => {
+    setDownloadingPart(part.partSpec);
+    try {
+      let attachmentId = part.attachmentId;
+      if (attachmentId == null) {
+        attachmentId = (await fetchAttachment(msg.id, part.partSpec)).id;
+        setParts((current) => current.map((p) =>
+          p.partSpec === part.partSpec ? { ...p, downloaded: true, attachmentId, offlinePinned: false } : p,
+        ));
+      }
+      await saveAttachmentToDisk(attachmentId, part.filename || "attachment");
+    } catch (err) {
+      showToast({ title: "Couldn't download the attachment", message: String(err), severity: "error" });
+    } finally {
+      setDownloadingPart(null);
+    }
+  };
+  const pinParts = async (pinned: boolean) => {
+    try {
+      await setOfflineCachePin(msg.id, pinned);
+      setParts((current) => current.map((p) => (p.downloaded ? { ...p, offlinePinned: pinned } : p)));
+    } catch (err) {
+      showToast({ title: "Couldn't change the offline setting", message: String(err), severity: "error" });
+    }
+  };
 
   if (isCollapsed) {
     return (
@@ -2082,7 +2123,16 @@ function ThreadMessageItem({
             <LoadingSpinner label="Loading…" />
           </div>
         )}
-        <MessageAttachments attachments={attachments} onDownload={onDownload} />
+        {parts.some((part) => !part.isInline) ? (
+          <MessageAttachmentParts
+            parts={parts}
+            downloadingPartSpec={downloadingPart}
+            onDownload={(part) => void downloadPart(part)}
+            onSetOfflinePin={(pinned) => void pinParts(pinned)}
+          />
+        ) : (
+          <MessageAttachments attachments={attachments} onDownload={onDownload} />
+        )}
       </div>
     </div>
   );
