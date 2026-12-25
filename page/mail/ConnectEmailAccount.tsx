@@ -15,6 +15,8 @@ import { Input, SegmentedToggle, Select, SelectTrigger, SelectValue, SelectConte
 import { useEmailStore, type AddAccountInput, type Account } from "./stores/emailStore";
 import { useGoogleOAuthConnect } from "../settings/useGoogleOAuthConnect";
 import { connectErrorMessage } from "./lib/connectErrors";
+import type { SyncedAccount } from "./lib/accountSync";
+import { methodOf } from "./lib/connectMethod";
 
 interface ConnectEmailAccountProps {
   /** Called with the connected account; the caller binds it to the Applet. */
@@ -31,7 +33,15 @@ interface ConnectEmailAccountProps {
   afterEmail?: React.ReactNode;
   /** Told every change of the email address. */
   onEmailChange?: (email: string) => void;
+  /** The address as another computer connected it: display name, servers and
+   *  user name start filled and stay editable. It never carries a password,
+   *  token or Google client; those are typed here. */
+  prefill?: SyncedAccount | null;
 }
+
+/** Core reads "ssl" as TLS (email/types.rs); the selects name it "tls". */
+const securityValue = (value: string | null | undefined, fallback: string) =>
+  !value ? fallback : value === "ssl" ? "tls" : value;
 
 export type Method = "gmail" | "google-client" | "custom";
 
@@ -61,19 +71,27 @@ export default function ConnectEmailAccount({
   afterEmail,
   onEmailChange,
   method: chosenMethod,
+  prefill = null,
 }: ConnectEmailAccountProps) {
   const addAccount = useEmailStore((s) => s.addAccount);
   const [method, setMethod] = useState<Method>(chosenMethod ?? "gmail");
 
   const [email, setEmail] = useState(fixedAddress ?? "");
-  const [displayName, setDisplayName] = useState("");
+  // Server settings fill only the method they were saved with.
+  const servers = prefill && methodOf(prefill.provider, prefill.authMethod) === method ? prefill : null;
+  const [displayName, setDisplayName] = useState(prefill?.displayName ?? "");
   const [password, setPassword] = useState("");
-  const [imapHost, setImapHost] = useState("");
-  const [imapPort, setImapPort] = useState(993);
-  const [imapSecurity, setImapSecurity] = useState("tls");
-  const [smtpHost, setSmtpHost] = useState("");
-  const [smtpPort, setSmtpPort] = useState(465);
-  const [smtpSecurity, setSmtpSecurity] = useState("tls");
+  const [imapHost, setImapHost] = useState(servers?.imapHost ?? "");
+  const [imapPort, setImapPort] = useState(servers?.imapPort ?? 993);
+  const [imapSecurity, setImapSecurity] = useState(securityValue(servers?.imapSecurity, "tls"));
+  const [smtpHost, setSmtpHost] = useState(servers?.smtpHost ?? "");
+  const [smtpPort, setSmtpPort] = useState(servers?.smtpPort ?? 465);
+  const [smtpSecurity, setSmtpSecurity] = useState(securityValue(servers?.smtpSecurity, "tls"));
+  // The user name the other computer signs in with, while the address is the one it was saved for.
+  const signInName = () => {
+    const typed = email.trim();
+    return servers?.username && typed.toLowerCase() === servers.address.trim().toLowerCase() ? servers.username : typed;
+  };
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -98,7 +116,7 @@ export default function ConnectEmailAccount({
         imapHost,
         imapPort,
         imapSecurity,
-        username: email.trim() || "",
+        username: signInName() || "",
         password,
       });
       setTestResult(result);
@@ -127,7 +145,7 @@ export default function ConnectEmailAccount({
         smtpHost: gmail ? GMAIL.smtpHost : smtpHost,
         smtpPort: gmail ? GMAIL.smtpPort : smtpPort,
         smtpSecurity: gmail ? "tls" : smtpSecurity,
-        username: email.trim(),
+        username: gmail ? email.trim() : signInName(),
         // Google shows the app password in groups of four; the spaces are not part of it.
         password: gmail ? password.replace(/\s+/g, "") : password,
       };

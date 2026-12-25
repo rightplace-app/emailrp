@@ -22,6 +22,10 @@ export function beginConnect(): void {
 export function endConnect(): void {
   connectsInFlight = Math.max(0, connectsInFlight - 1);
 }
+/** A connect screen is open (the account sync waits for it, as the reconcile does). */
+export function connectInFlight(): boolean {
+  return connectsInFlight > 0;
+}
 
 export function sameAddress(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();

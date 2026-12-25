@@ -108,7 +108,7 @@ fn a_cursor_from_list_reads_back() {
 
 /// Run `verb` for an Email Resource, answering host ops from `reply`; returns
 /// the outcome and every op seen.
-fn run_bound(verb: &str, params: Value, reply: impl Fn(&str, &Value) -> Result<Value, (String, String)> + 'static) -> (Result<Value, MethodError>, Vec<Value>) {
+pub(crate) fn run_bound(verb: &str, params: Value, reply: impl Fn(&str, &Value) -> Result<Value, (String, String)> + 'static) -> (Result<Value, MethodError>, Vec<Value>) {
     let seen: Rc<RefCell<Vec<Value>>> = Rc::default();
     let seen_in = seen.clone();
     set_op_handler(move |op, params| {
@@ -121,7 +121,7 @@ fn run_bound(verb: &str, params: Value, reply: impl Fn(&str, &Value) -> Result<V
     (out, calls)
 }
 
-fn sql_of(call: &Value) -> String {
+pub(crate) fn sql_of(call: &Value) -> String {
     call["params"]["sql"].as_str().unwrap_or_default().to_owned()
 }
 

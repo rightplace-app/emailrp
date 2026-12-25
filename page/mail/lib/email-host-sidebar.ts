@@ -25,6 +25,8 @@ export interface BuildEmailSidebarModelInput {
   errorsActive: boolean;
   /** Addresses this Applet lists with no account on this device. */
   missingAddresses: string[];
+  /** Addresses connected here that were taken out of this Applet on another computer. */
+  removedElsewhere?: string[];
   refreshing: boolean;
   /** Mailboxes hidden from the list (virtual IMAP namespaces). */
   isHidden: (mailbox: Mailbox) => boolean;
@@ -59,6 +61,18 @@ export function parseItemId(id: string): EmailSidebarTarget {
   return null;
 }
 
+/** The marks of an account row: taken out on another computer, sign-in expired. */
+function accountBadges(account: Account, removedElsewhere: string[]): { badges?: SidebarItem["badges"] } {
+  const badges: NonNullable<SidebarItem["badges"]> = [];
+  if (removedElsewhere.some((address) => address.trim().toLowerCase() === account.email.trim().toLowerCase())) {
+    badges.push({ text: "Removed on another computer", tone: "amber", title: "Removed from this Applet on another computer. Choose Remove here or Keep above the mail." });
+  }
+  if (account.authStatus === "expired") {
+    badges.push({ icon: "AlertTriangle", tone: "amber", title: "Sign-in expired" });
+  }
+  return badges.length > 0 ? { badges } : {};
+}
+
 export function buildEmailSidebarModel(input: BuildEmailSidebarModelInput): SidebarModel {
   const items: SidebarItem[] = [];
   if (input.errorCount > 0) {
@@ -74,9 +88,7 @@ export function buildEmailSidebarModel(input: BuildEmailSidebarModelInput): Side
       label: account.displayName || account.email,
       kind: "group",
       icon: "Mail",
-      ...(account.authStatus === "expired"
-        ? { badges: [{ icon: "AlertTriangle", tone: "amber" as const, title: "Sign-in expired" }] }
-        : {}),
+      ...accountBadges(account, input.removedElsewhere ?? []),
       // The same request as the row's Copy context: the row can be dragged onto a chat
       // (sidebarFeatures "itemContext"; older hosts ignore it).
       context: accountContext(account),

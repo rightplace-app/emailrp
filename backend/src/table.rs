@@ -44,7 +44,7 @@ pub const INVALID_VALUE: &str = "EMAIL_TABLE_INVALID_VALUE";
 
 // ── the Applet's own database ────────────────────────────────────────────
 
-fn bound(ctx: &Ctx) -> bool {
+pub(crate) fn bound(ctx: &Ctx) -> bool {
     ctx.resource_id.as_deref().is_some_and(|id| !id.is_empty())
 }
 
@@ -55,19 +55,21 @@ fn require_bound(ctx: &Ctx) -> Result<(), MethodError> {
     Err(MethodError::coded(NEEDS_APPLET, "Call this method for an Email Applet: its columns belong to it."))
 }
 
-fn migrate(ctx: &Ctx) -> Result<(), MethodError> {
-    ctx.op("resourceDb.migrate", json!({ "database": FIELDS_DB, "migrations": [{ "id": "001", "sql": SCHEMA }] }))?;
+/// `002` is the synced account list (`accounts.rs`).
+pub(crate) fn migrate(ctx: &Ctx) -> Result<(), MethodError> {
+    let migrations = json!([{ "id": "001", "sql": SCHEMA }, { "id": "002", "sql": crate::accounts::SCHEMA }]);
+    ctx.op("resourceDb.migrate", json!({ "database": FIELDS_DB, "migrations": migrations }))?;
     Ok(())
 }
 
-fn fields(ctx: &Ctx, sql: &str, params: Value) -> Result<Vec<Value>, MethodError> {
+pub(crate) fn fields(ctx: &Ctx, sql: &str, params: Value) -> Result<Vec<Value>, MethodError> {
     match ctx.op("resourceDb.query", json!({ "database": FIELDS_DB, "sql": sql, "params": params }))? {
         Value::Array(rows) => Ok(rows),
         _ => Err(MethodError::new("The Applet's database returned no rows")),
     }
 }
 
-fn write(ctx: &Ctx, statements: Vec<Value>) -> Result<(), MethodError> {
+pub(crate) fn write(ctx: &Ctx, statements: Vec<Value>) -> Result<(), MethodError> {
     ctx.op("resourceDb.batch", json!({ "database": FIELDS_DB, "statements": statements }))?;
     Ok(())
 }

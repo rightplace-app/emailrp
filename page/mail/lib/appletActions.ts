@@ -16,6 +16,12 @@ export interface EmailAppletActions {
   removeFromApplet(account: Account): Promise<void>;
   /** Addresses this Applet lists that have no account on this device. */
   missingAddresses: string[];
+  /** Addresses connected here that were taken out of this Applet on another computer. */
+  removedElsewhere: string[];
+  /** Keep such an account: it is listed in the Applet again, on every computer. */
+  keepAccount(address: string): Promise<void>;
+  /** An account's settings were saved on this computer. */
+  accountEdited(accountId: number): Promise<void>;
 }
 
 export const EmailAppletActionsContext = createContext<EmailAppletActions | null>(null);

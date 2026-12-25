@@ -13,6 +13,7 @@
 //! that shaping (undeclared keys dropped, `.default(...)` filled) from the
 //! manifest schemas the codegen wrote from the same Zod objects.
 
+mod accounts;
 mod db;
 mod js;
 mod schema;
@@ -123,6 +124,11 @@ email_methods! {
     addAccount => page_add_account,
     updateAccount => page_update_account,
     removeAccount => page_remove_account,
+    listSyncedAccounts => accounts::list_synced,
+    publishAccounts => accounts::publish,
+    updateSyncedAccount => accounts::update_synced,
+    setAccountListed => accounts::set_listed,
+    accountRemovalFacts => accounts::removal_facts,
     connectGoogle => page_connect_google,
     testConnection => page_test_connection,
     testConnectionRaw => page_test_connection_raw,
@@ -682,3 +688,6 @@ mod tests;
 
 #[cfg(test)]
 mod table_tests;
+
+#[cfg(test)]
+mod accounts_tests;

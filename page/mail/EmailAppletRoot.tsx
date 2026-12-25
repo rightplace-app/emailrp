@@ -8,7 +8,7 @@
 // the onboarding; otherwise the mail page for the accounts this device has.
 // Every mount has its own jotai store, so two open Email Applets never share a
 // selection.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Provider, createStore } from "jotai";
 import { Loader2, Mail, Plus } from "lucide-react";
 import { useConfirm } from "@rightplace/ui";
@@ -29,6 +29,19 @@ import {
   sameAddress,
 } from "./lib/accountBinding";
 import { EmailAppletActionsContext, type EmailAppletActions } from "./lib/appletActions";
+import {
+  noteConnected,
+  noteEdited,
+  readSyncedList,
+  removalFacts,
+  syncAccounts,
+  type RemovalFacts,
+  type SyncedAccount,
+  type SyncedList,
+} from "./lib/accountSync";
+import { callEmail } from "./lib/emailMethods";
+import { methodOf } from "./lib/connectMethod";
+import RemoveAccountDialog, { type RemoveChoice } from "./RemoveAccountDialog";
 
 export { sameAddress };
 
@@ -43,7 +56,10 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
   const loadAccounts = useEmailStore((s) => s.loadAccounts);
   const accounts = useEmailStore((s) => s.accounts);
   const confirm = useConfirm();
-  const [adding, setAdding] = useState<{ fixedAddress: string | null; method?: Method } | null>(null);
+  const [adding, setAdding] = useState<{ fixedAddress: string | null; method?: Method; prefill?: SyncedAccount | null } | null>(null);
+  // The list this Applet shares with the person's other computers, as last read.
+  const [synced, setSynced] = useState<SyncedList>({ syncOn: false, accounts: [] });
+  const [removing, setRemoving] = useState<{ account: Account; facts: RemovalFacts | null } | null>(null);
 
   const load = useCallback(async () => {
     const resource = ctx.sdk.resource;
@@ -60,18 +76,52 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
     }
   }, [ctx, resourceId, loadAccounts]);
 
+  // Bring this computer and the shared account list together. A failure changes
+  // nothing on screen, as with the reconcile.
+  const runSync = useCallback(async (opts: { publish?: boolean } = {}) => {
+    if (!resourceId) return;
+    try {
+      const result = await syncAccounts(ctx, resourceId, opts);
+      setSynced({ syncOn: result.syncOn, accounts: result.accounts });
+      if (result.changed) await load();
+    } catch (err) {
+      console.warn("[@rightplace/email] account sync skipped:", err);
+    }
+  }, [ctx, resourceId, load]);
+  const runSyncRef = useRef(runSync);
+  runSyncRef.current = runSync;
+
   useEffect(() => {
     void load();
-    // Remove accounts that no Email Applet lists any more.
-    void reconcileAccounts(ctx).catch((err) => {
-      console.warn("[@rightplace/email] account reconcile skipped:", err);
-    });
     // Reading the columns creates their database. Core turns syncing on only
     // when it exists, and the table view may never have been opened.
     void callMethod("listTableColumns").catch((err) => {
       console.warn("[@rightplace/email] columns database not ready:", err);
     });
+    // Remove accounts that no Email Applet lists any more; then the shared list.
+    void reconcileAccounts(ctx)
+      .catch((err) => {
+        console.warn("[@rightplace/email] account reconcile skipped:", err);
+      })
+      .then(() => runSyncRef.current({ publish: true }));
   }, [load]);
+
+  // Rows that arrive from another computer, or a write made outside this page.
+  useEffect(() => {
+    const refresh = () => {
+      void runSyncRef.current();
+    };
+    const sdk = ctx.sdk as unknown as {
+      dataChanges?: { subscribe(cb: () => void): Promise<() => void> };
+      resourceSync?: { onChanged?(cb: () => void): Promise<() => void> };
+    };
+    const offData = sdk.dataChanges?.subscribe(refresh);
+    const offSync = sdk.resourceSync?.onChanged?.(refresh);
+    return () => {
+      void offData?.then((fn) => fn()).catch(() => {});
+      void offSync?.then((fn) => fn()).catch(() => {});
+    };
+  }, [ctx]);
 
   const addresses = state.kind === "ready" ? state.addresses : [];
   const local = useMemo(
@@ -84,6 +134,18 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
   const missingAddresses = useMemo(
     () => addresses.filter((address) => !accounts.some((a) => sameAddress(a.email, address))),
     [addresses, accounts],
+  );
+  // Connected here, taken out of the Applet on another computer: they keep
+  // working until the person answers the line above the mail.
+  const removedElsewhere = useMemo(
+    () => synced.accounts
+      .filter((row) => row.state === "removed_elsewhere" && local.some((a) => sameAddress(a.email, row.address)))
+      .map((row) => row.address),
+    [synced, local],
+  );
+  const inOtherApplet = useMemo(
+    () => synced.accounts.filter((row) => row.state === "elsewhere").map((row) => row.address),
+    [synced],
   );
 
   const checkAddress = useCallback(async (address: string) => {
@@ -111,6 +173,11 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
         throw err;
       }
       await loadAccounts().catch(() => {});
+      // The person connected it here: it is listed again in the shared list,
+      // with the settings that just worked. (The pass itself runs when Add email closes.)
+      void noteConnected(account.id, account.email).catch((err) => {
+        console.warn("[@rightplace/email] account sync skipped:", err);
+      });
       const { syncMailboxList, startSync, loadMailboxes } = useEmailStore.getState();
       void syncMailboxList(account.id).then(() => {
         startSync(account.id);
@@ -120,7 +187,19 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
     [ctx, resourceId, adding, loadAccounts],
   );
 
-  const removeFromApplet = useCallback(async (account: Account) => {
+  // Take the account's mail and sign-in off this computer.
+  const removeLocal = useCallback(async (account: Account) => {
+    const store = useEmailStore.getState();
+    await store.stopSync(account.id).catch(() => {});
+    await store.removeAccount(account.id).catch((err) => {
+      console.warn("[@rightplace/email] account removal failed:", err);
+    });
+    await loadAccounts().catch(() => {});
+  }, [loadAccounts]);
+
+  // The removal as it was before accounts travelled: asks once, then the
+  // address leaves this Applet and the account leaves this computer.
+  const removeHere = useCallback(async (account: Account) => {
     const ok = await confirm({
       title: `Remove ${account.email}?`,
       description: "Its mail is removed from this device. The mailbox on the server is not changed.",
@@ -131,13 +210,48 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
     if (!ok) return;
     const next = await removeAddress(ctx, resourceId, account.email);
     setState({ kind: "ready", addresses: next });
-    const store = useEmailStore.getState();
-    await store.stopSync(account.id).catch(() => {});
-    await store.removeAccount(account.id).catch((err) => {
-      console.warn("[@rightplace/email] account removal failed:", err);
+    await removeLocal(account);
+    void runSync();
+  }, [ctx, resourceId, confirm, removeLocal, runSync]);
+
+  const removeFromApplet = useCallback(async (account: Account) => {
+    // While the Applet syncs, the person says where it is removed. If that
+    // cannot be read, nothing about other computers is assumed.
+    const list = await readSyncedList().catch((err) => {
+      console.warn("[@rightplace/email] account sync skipped:", err);
+      return null;
     });
-    await loadAccounts().catch(() => {});
-  }, [ctx, resourceId, confirm, loadAccounts]);
+    if (!list?.syncOn) {
+      await removeHere(account);
+      return;
+    }
+    setRemoving({ account, facts: await removalFacts(account.id) });
+  }, [removeHere]);
+
+  const removeChosen = useCallback(async (choice: RemoveChoice) => {
+    const account = removing?.account;
+    if (!account) return;
+    if (choice === "everywhere") {
+      // First the mark the other computers see: if it fails, nothing else runs.
+      await callEmail("setAccountListed", { address: account.email, listed: false });
+      const next = await removeAddress(ctx, resourceId, account.email);
+      setState({ kind: "ready", addresses: next });
+    }
+    // "This computer only": the address stays listed and shows as not connected.
+    await removeLocal(account);
+    void runSync();
+  }, [removing, ctx, resourceId, removeLocal, runSync]);
+
+  const keepAccount = useCallback(async (address: string) => {
+    await callEmail("setAccountListed", { address, listed: true });
+    await runSync();
+  }, [runSync]);
+
+  const accountEdited = useCallback(async (accountId: number) => {
+    await noteEdited(accountId).catch((err) => {
+      console.warn("[@rightplace/email] account sync skipped:", err);
+    });
+  }, []);
 
   const switchMethod = useCallback(async (account: Account, method: Method) => {
     const ok = await confirm({
@@ -162,21 +276,43 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
   }, [ctx, resourceId]);
 
   const actions = useMemo<EmailAppletActions>(() => ({
-    openAddEmail: (fixedAddress) => setAdding({ fixedAddress: fixedAddress ?? null }),
+    // A listed address that another computer connected comes with its settings.
+    openAddEmail: (fixedAddress) => setAdding({
+      fixedAddress: fixedAddress ?? null,
+      prefill: fixedAddress
+        ? synced.accounts.find((row) => row.listed && sameAddress(row.address, fixedAddress)) ?? null
+        : null,
+    }),
     switchMethod,
     reorderAccounts,
     removeFromApplet,
     missingAddresses,
-  }), [switchMethod, reorderAccounts, removeFromApplet, missingAddresses]);
+    removedElsewhere,
+    keepAccount,
+    accountEdited,
+  }), [switchMethod, reorderAccounts, removeFromApplet, missingAddresses, removedElsewhere, keepAccount, accountEdited, synced]);
 
   const modal = (
     <AddEmailModal
       open={adding !== null}
-      onClose={() => setAdding(null)}
+      onClose={() => {
+        setAdding(null);
+        // The pass that waited for the connect screen.
+        void runSync();
+      }}
       onConnected={onConnected}
       checkAddress={checkAddress}
       fixedAddress={adding?.fixedAddress ?? null}
-      initialMethod={adding?.method ?? null}
+      initialMethod={adding?.method ?? (adding?.prefill ? methodOf(adding.prefill.provider, adding.prefill.authMethod) : null)}
+      prefill={adding?.method ? null : adding?.prefill ?? null}
+    />
+  );
+  const removeDialog = (
+    <RemoveAccountDialog
+      account={removing?.account ?? null}
+      facts={removing?.facts ?? null}
+      onClose={() => setRemoving(null)}
+      onRemove={removeChosen}
     />
   );
 
@@ -197,11 +333,45 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
   return (
     <EmailAppletActionsContext.Provider value={actions}>
       {accountIds.length === 0 ? (
-        <EmailOnboarding missingAddresses={missingAddresses} onAdd={actions.openAddEmail} />
+        <EmailOnboarding missingAddresses={missingAddresses} inOtherApplet={inOtherApplet} onAdd={actions.openAddEmail} />
       ) : (
-        <BoundMailPage resourceId={resourceId} accountIds={accountIds} />
+        <div className="comp-email-applet__with-notices flex flex-col h-full w-full">
+          {removedElsewhere.map((address) => {
+            const account = local.find((a) => sameAddress(a.email, address));
+            if (!account) return null;
+            return (
+              <div
+                key={address}
+                className="comp-email-removed-elsewhere shrink-0 flex items-center gap-3 px-3 py-2 border-b border-border/40 bg-amber-500/10"
+                role="status"
+              >
+                <span className="comp-email-removed-elsewhere__text flex-1 min-w-0">
+                  {account.email} was removed from this Applet on another computer.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { void removeHere(account); }}
+                  className="comp-email-removed-elsewhere__remove shrink-0 px-3 py-1 rounded-md hover:bg-foreground/10"
+                >
+                  Remove here
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { void keepAccount(account.email).catch((err) => console.warn("[@rightplace/email] keep failed:", err)); }}
+                  className="comp-email-removed-elsewhere__keep shrink-0 px-3 py-1 rounded-md bg-primary text-primary-foreground font-medium hover:opacity-90"
+                >
+                  Keep
+                </button>
+              </div>
+            );
+          })}
+          <div className="comp-email-applet__mail flex-1 min-h-0">
+            <BoundMailPage resourceId={resourceId} accountIds={accountIds} />
+          </div>
+        </div>
       )}
       {modal}
+      {removeDialog}
     </EmailAppletActionsContext.Provider>
   );
 }
@@ -209,9 +379,12 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
 /** First screen of an Email Applet with no account on this device. */
 function EmailOnboarding({
   missingAddresses,
+  inOtherApplet,
   onAdd,
 }: {
   missingAddresses: string[];
+  /** Listed for this Applet on another computer, but held by another Email Applet here. */
+  inOtherApplet: string[];
   onAdd: (fixedAddress?: string | null) => void;
 }) {
   return (
@@ -247,6 +420,11 @@ function EmailOnboarding({
           ))}
         </div>
       )}
+      {inOtherApplet.map((address) => (
+        <p key={address} className="comp-email-onboarding__elsewhere opacity-70">
+          {address} is in another Email Applet on this computer.
+        </p>
+      ))}
     </div>
   );
 }
