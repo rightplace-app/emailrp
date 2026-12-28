@@ -6,11 +6,14 @@ import {
   selectedAccountIdAtom,
 } from "../stores/emailAtoms";
 import { useEmailStore } from "../stores/emailStore";
+import { useConfirm } from "@rightplace/ui";
+import { uiStore } from "../../settings/desktopPreferences";
 
 export default function BulkActionBar() {
   const [selectedIds, setSelectedIds] = useAtom(selectedMessageIdsAtom);
   const mailboxId = useAtomValue(selectedMailboxIdAtom);
   const accountId = useAtomValue(selectedAccountIdAtom);
+  const confirm = useConfirm();
 
   if (selectedIds.size === 0) return null;
 
@@ -32,8 +35,15 @@ export default function BulkActionBar() {
     setSelectedIds(new Set());
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!mailboxId) return;
+    const ok = await confirm({
+      title: ids.length === 1 ? "Delete email?" : `Delete ${ids.length} emails?`,
+      description: `${ids.length === 1 ? "This message is" : "These messages are"} permanently deleted. This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (!ok) return;
     useEmailStore.getState().deleteMessages(ids, mailboxId);
     setSelectedIds(new Set());
   };
@@ -83,13 +93,15 @@ export default function BulkActionBar() {
       >
         <Archive size={14} />
       </button>
-      <button
-        className={`${btnClass} comp-email-bulk-actions__delete`}
-        onClick={handleDelete}
-        title="Delete"
-      >
-        <Trash2 size={14} />
-      </button>
+      {uiStore.get("app_prefs", "rp:emailEnableDelete") === "1" && (
+        <button
+          className={`${btnClass} comp-email-bulk-actions__delete`}
+          onClick={() => void handleDelete()}
+          title="Delete"
+        >
+          <Trash2 size={14} />
+        </button>
+      )}
     </div>
   );
 }

@@ -3685,7 +3685,7 @@
       "category": "messages",
       "permission": "email:write",
       "defaultEnabled": false,
-      "description": "Delete one or more messages from a mailbox (moves to Trash / expunges per the provider). DESTRUCTIVE — confirm with the user first. Prefer `move` to archive when deletion isn't intended. Returns null.",
+      "description": "Delete one or more messages from a mailbox for good, on the mail server too: nothing stays in Trash. DESTRUCTIVE — confirm with the user first. To put mail in Trash use `move`. Returns null.",
       "handler": "backend",
       "scope": "resource",
       "paramsSchema": {

@@ -45,7 +45,7 @@ Don't dump bodies in a listing — surface metadata only.
 - **Attachments (metadata):** `@rightplace/email.getAttachments` with `{ messageId }` → `{ id, filename, mimeType, size }[]` (no bytes).
 - **Contacts:** `@rightplace/email.listContacts` with `{ query?, limit?, offset? }` → addressbook, most-frequent first; page with `limit` up to 200.
 - **Drafts:** `@rightplace/email.saveDraft` `{ input: { to?, subject?, bodyText?/bodyHtml?, draftId? (to update) } }` → persist; `@rightplace/email.listDrafts` `{ accountId }` → list; `@rightplace/email.deleteDraft` `{ draftId }` → remove. Pass a draft's `draftId` to `send` to deliver. Always confirm before `send`.
-- **Delete (destructive):** `@rightplace/email.deleteMessages` `{ messageIds:[…], mailboxId }` — moves to Trash / expunges. Confirm with the user first; prefer `move` to archive when deletion isn't intended.
+- **Delete (destructive):** `@rightplace/email.deleteMessages` `{ messageIds:[…], mailboxId }` — deletes for good, on the mail server too; nothing stays in Trash. Confirm with the user first. To put mail in Trash, use `move` with the Trash mailbox.
 
 ## Constraints
 
