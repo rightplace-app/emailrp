@@ -65,7 +65,7 @@ export default function SenderModal({ address, name, mailboxId, onClose, onOpenT
       <Modal.Body>
         <div className="comp-email-sender__body flex flex-col gap-4">
           <div className="comp-email-sender__identity flex items-center gap-3">
-            <div className="comp-email-sender__avatar flex size-10 shrink-0 items-center justify-center rounded-full font-medium" style={getAvatarStyle(address)}>
+            <div className="comp-email-sender__avatar flex size-10 shrink-0 items-center justify-center rounded-lg font-medium" style={getAvatarStyle(address)}>
               {senderInitials(name, address)}
             </div>
             <div className="min-w-0 flex-1">

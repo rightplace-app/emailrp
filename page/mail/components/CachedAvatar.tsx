@@ -79,22 +79,24 @@ export function CachedAvatar({ email, name, size = 24, className }: CachedAvatar
 
   const initials = senderInitials(name, email);
   const style = getAvatarStyle(email);
+  // A person is a square with round corners, never a circle: that is an agent.
+  const borderRadius = Math.min(10, Math.round(size * 0.22));
 
   if (entry?.assetUrl) {
     return (
       <img
         src={entry.assetUrl}
         alt={initials}
-        className={`comp-cached-avatar shrink-0 rounded-full object-cover ${className ?? ""}`}
-        style={{ width: size, height: size }}
+        className={`comp-cached-avatar shrink-0 object-cover ${className ?? ""}`}
+        style={{ width: size, height: size, borderRadius }}
       />
     );
   }
 
   return (
     <div
-      className={`comp-cached-avatar comp-cached-avatar--initials shrink-0 rounded-full flex items-center justify-center font-medium select-none ${className ?? ""}`}
-      style={{ ...style, width: size, height: size, fontSize: size * 0.42 }}
+      className={`comp-cached-avatar comp-cached-avatar--initials shrink-0 flex items-center justify-center font-medium select-none ${className ?? ""}`}
+      style={{ ...style, width: size, height: size, borderRadius, fontSize: size * 0.42 }}
     >
       {initials}
     </div>

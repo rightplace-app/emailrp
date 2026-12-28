@@ -1826,7 +1826,7 @@ export default function EmailMessageViewer({ onBack }: { onBack?: () => void } =
                 key={message.id}
                 email={message.fromAddress}
                 name={message.fromName}
-                className="comp-email-message-viewer__avatar shrink-0 w-7 h-7 rounded-full flex items-center justify-center mt-0.5 font-semibold text-[10px]"
+                className="comp-email-message-viewer__avatar shrink-0 w-7 h-7 rounded-md flex items-center justify-center mt-0.5 font-semibold text-[10px]"
               />
               <div className="comp-email-message-viewer__sender-info flex-1 min-w-0">
                 <div className="comp-email-message-viewer__sender-line flex items-baseline gap-2">
