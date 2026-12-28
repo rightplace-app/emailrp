@@ -35,11 +35,14 @@ const SETUP: &[&str] = &["addAccount", "connectGoogle"];
 const CLEANUP: &[&str] = &["removeAccount", "stopSync"];
 
 /// Verbs that work on every account of the Applet when none is named.
-const EVERY_ACCOUNT: &[&str] = &["findNewMail"];
+const EVERY_ACCOUNT: &[&str] = &["findNewMail", "search", "searchAdvanced", "searchServer", "listWaiting", "listSenders", "findMail"];
+
+/// Verbs that may name messages of several of the Applet's accounts at once.
+const MIXED: &[&str] = &["readMessages"];
 
 /// Verbs that work on one mailbox: `mailboxId`, or `mailbox` (a role or a
 /// name), or the inbox when neither is given.
-const ONE_MAILBOX: &[&str] = &["list", "listMessages", "listTable", "searchServer", "syncMailbox"];
+const ONE_MAILBOX: &[&str] = &["list", "listMessages", "listTable", "searchServer", "syncMailbox", "tidyMail"];
 
 /// `(params key, table)` of ids that must belong to the account, looked up in
 /// `params` and in `params.input`.
@@ -160,12 +163,15 @@ pub fn scope(ctx: &Ctx, verb: &str, params: Value) -> Result<Value, MethodError>
         if let (Some(account), false) = (chosen, names_mailbox) {
             params["mailboxId"] = mailbox_of(ctx, account, params["mailbox"].as_str().unwrap_or("inbox"))?;
         }
-        if let Some(object) = params.as_object_mut() {
-            object.remove("mailbox");
+        // With no account chosen yet the name stays, for the call per account.
+        if chosen.is_some() || names_mailbox {
+            if let Some(object) = params.as_object_mut() {
+                object.remove("mailbox");
+            }
         }
     }
     let owners: Vec<i64> = match chosen {
-        Some(id) if accounts.contains(&id) => vec![id],
+        Some(id) if accounts.contains(&id) && !MIXED.contains(&verb) => vec![id],
         _ => accounts,
     };
     check_attachments(ctx, verb, &params, &owners)?;
@@ -193,13 +199,17 @@ fn account_required(ctx: &Ctx, accounts: &[i64]) -> Result<MethodError, MethodEr
 
 /// The id of the mailbox an account calls `wanted`: a role first, then a name.
 /// Of two mailboxes with one role, the one that holds more mail.
-fn mailbox_of(ctx: &Ctx, account: i64, wanted: &str) -> Result<Value, MethodError> {
+pub fn mailbox_of(ctx: &Ctx, account: i64, wanted: &str) -> Result<Value, MethodError> {
     let wanted = wanted.trim().to_lowercase();
     let role = if wanted == "junk" { "spam" } else { wanted.as_str() };
     let rows = db::query(ctx, "SELECT id, name, role FROM mailbox WHERE account_id = ? ORDER BY total_messages DESC, id", vec![json!(account)])?;
     let is = |key: &str, value: &str| rows.iter().find(|r| r[key].as_str().is_some_and(|v| v.to_lowercase() == value));
     if let Some(found) = is("role", role).or_else(|| is("name", &wanted)) {
         return Ok(found["id"].clone());
+    }
+    // Gmail has no Archive: archived mail is in All Mail.
+    if let Some(all) = is("role", "all").filter(|_| role == "archive") {
+        return Ok(all["id"].clone());
     }
     let names: Vec<&str> = rows.iter().filter_map(|r| r["role"].as_str().or(r["name"].as_str())).take(30).collect();
     Err(MethodError::coded(MAILBOX_NOT_FOUND, format!("Account {account} has no mailbox \"{wanted}\"; it has: {}.", names.join(", "))))
@@ -333,6 +343,14 @@ fn ids_at(params: &Value, key: &str) -> Vec<Value> {
     items.into_iter().filter(|v| !v.is_null() && v.as_i64() != Some(0)).collect()
 }
 
+/// Do all of `messages` belong to the Applet's accounts?
+pub fn check_messages(ctx: &Ctx, messages: &[Value]) -> Result<(), MethodError> {
+    match bound_accounts(ctx)? {
+        Some(accounts) => check_owned(ctx, &json!({ "messageIds": messages }), &accounts),
+        None => Ok(()),
+    }
+}
+
 fn check_owned(ctx: &Ctx, params: &Value, accounts: &[i64]) -> Result<(), MethodError> {
     for (key, table) in OWNED_IDS {
         let ids = ids_at(params, key);
@@ -347,7 +365,7 @@ fn check_owned(ctx: &Ctx, params: &Value, accounts: &[i64]) -> Result<(), Method
         let rows = db::query(ctx, &sql, args)?;
         let found = rows.first().and_then(|r| r.get("n")).and_then(Value::as_u64).unwrap_or(0);
         if found != distinct(&ids) {
-            return Err(MethodError::coded(NOT_IN_ACCOUNT, format!("{key} does not belong to this Email Applet's accounts.")));
+            return Err(MethodError::coded(NOT_IN_ACCOUNT, format!("{key} does not belong to this Email Applet's accounts, or it is gone (a draft that was sent, a mail that was deleted).")));
         }
     }
     Ok(())

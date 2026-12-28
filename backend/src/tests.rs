@@ -330,12 +330,20 @@ fn advanced_search_drops_a_blank_text_query() {
 }
 
 #[test]
-fn advanced_search_refuses_another_account_and_needs_one_of_several() {
+fn advanced_search_refuses_another_account_and_covers_all_when_none_is_named() {
     let (out, calls) = run_bound("searchAdvanced", json!({ "filter": { "accountId": 99, "from": "x" } }), two_account_reply);
     assert_eq!(out.unwrap_err().code.as_deref(), Some(scope::NOT_IN_ACCOUNT));
     assert!(calls.iter().all(|c| c["op"] != "mail.searchAdvanced"));
-    let (out, _) = run_bound("searchAdvanced", json!({ "filter": { "from": "x" } }), two_account_reply);
-    assert_eq!(out.unwrap_err().code.as_deref(), Some(scope::ACCOUNT_REQUIRED));
+    let row = |id: i64, date: &str| json!({ "id": id, "date": date });
+    let (out, _) = run_bound("searchAdvanced", json!({ "filter": { "from": "x", "limit": 3 } }), move |op, params| match op {
+        "mail.searchAdvanced" => Ok(match params["filter"]["accountId"].as_i64() {
+            Some(7) => json!([row(1, "2026-12-03"), row(2, "2026-12-01")]),
+            Some(8) => json!([row(3, "2026-12-04"), row(4, "2026-12-02")]),
+            other => panic!("{other:?}"),
+        }),
+        _ => two_account_reply(op, params),
+    });
+    assert_eq!(out.unwrap().as_array().unwrap().iter().map(|m| m["id"].clone()).collect::<Vec<_>>(), [json!(3), json!(1), json!(4)]);
 }
 
 #[test]

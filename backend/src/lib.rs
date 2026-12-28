@@ -16,11 +16,15 @@
 mod accounts;
 mod arrived;
 mod db;
+mod find;
+mod compose;
 mod js;
+mod read;
 mod schema;
 mod scope;
 mod sql;
 mod table;
+mod triage;
 
 use js::{base64_decode, base64url_encode, js_number, to_js_string, truthy};
 use rp_applet_guest::{Ctx, MethodError};
@@ -103,9 +107,17 @@ email_methods! {
     untagMessages => untag_messages,
     tagsForMessages => tags_for_messages,
     listTags => list_tags,
-    search => search_body,
-    searchServer => search_server,
+    search => search_accounts,
+    searchServer => search_server_accounts,
     findNewMail => arrived::find_new_mail,
+    findMail => find::find_mail,
+    readMessages => read::read_messages,
+    readAttachment => read::read_attachment,
+    prepareDraft => compose::prepare_draft,
+    sendDraft => compose::send_draft,
+    listWaiting => triage::list_waiting,
+    listSenders => triage::list_senders,
+    tidyMail => triage::tidy_mail,
     getAttachments => get_attachments,
     listAttachmentParts => list_attachment_parts,
     saveDraft => save_draft,
@@ -141,7 +153,7 @@ email_methods! {
     setViewActive => page_set_view_active,
     setSyncPaused => page_set_sync_paused,
     archiveMessages => page_archive_messages,
-    searchAdvanced => search_advanced,
+    searchAdvanced => search_advanced_accounts,
     saveAttachment => page_save_attachment,
     stageAttachmentsForDrag => page_stage_attachments_for_drag,
     addDraftAttachment => page_add_draft_attachment,
@@ -415,6 +427,44 @@ fn get_message_body(ctx: &Ctx, params: Value) -> R {
 
 fn get_thread(ctx: &Ctx, params: Value) -> R {
     Ok(first_mapped(db::query(ctx, SQL_GET_THREAD, vec![field(&params, "threadId")])?, db::map_thread))
+}
+
+/// Run a search of `verb` for the account it names, or, when it names none, for
+/// every account of the Applet. An account that cannot be searched fails the
+/// call: a shorter answer would read as "there is no such mail".
+fn each_account(ctx: &Ctx, verb: &str, nested: Option<&str>, params: Value, newest_first: bool, body: fn(&Ctx, Value) -> R) -> R {
+    let place = nested.map_or(&params, |key| &params[key]);
+    let limit = place.get("limit").and_then(Value::as_u64).map(|n| n as usize);
+    if !field(place, "accountId").is_null() || !field(place, "mailboxId").is_null() {
+        return body(ctx, params);
+    }
+    let mut rows = Vec::new();
+    for account in scope::bound_accounts(ctx)?.unwrap_or_default() {
+        let mut one = params.clone();
+        match nested {
+            Some(key) => one[key]["accountId"] = json!(account),
+            None => one["accountId"] = json!(account),
+        }
+        let found = body(ctx, scope::scope(ctx, verb, one)?).map_err(|e| MethodError { message: format!("Account {account}: {}", e.message), ..e })?;
+        rows.extend(found.as_array().cloned().unwrap_or_default());
+    }
+    if newest_first {
+        rows.sort_by(|a, b| b["date"].as_str().cmp(&a["date"].as_str()));
+        rows.truncate(limit.unwrap_or(SEARCH_DEFAULT_LIMIT as usize));
+    }
+    Ok(Value::Array(rows))
+}
+
+fn search_accounts(ctx: &Ctx, params: Value) -> R {
+    each_account(ctx, "search", None, params, false, search_body)
+}
+
+fn search_server_accounts(ctx: &Ctx, params: Value) -> R {
+    each_account(ctx, "searchServer", None, params, true, search_server)
+}
+
+fn search_advanced_accounts(ctx: &Ctx, params: Value) -> R {
+    each_account(ctx, "searchAdvanced", Some("filter"), params, true, search_advanced)
 }
 
 fn search_body(ctx: &Ctx, params: Value) -> R {
@@ -699,3 +749,6 @@ mod accounts_tests;
 
 #[cfg(test)]
 mod arrived_tests;
+
+#[cfg(test)]
+mod work_tests;

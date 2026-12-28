@@ -6,7 +6,7 @@ use rp_applet_guest::testing::set_op_handler;
 use rusqlite::{params_from_iter, types::Value as Sql, types::ValueRef, Connection};
 use std::rc::Rc;
 
-const MAIL: &str = "
+pub(crate) const MAIL: &str = "
 CREATE TABLE account (id INTEGER PRIMARY KEY, email TEXT, display_name TEXT, provider TEXT, auth_method TEXT, is_active INTEGER, auth_status TEXT, created_at TEXT, updated_at TEXT);
 CREATE TABLE mailbox (id INTEGER PRIMARY KEY, account_id INTEGER);
 CREATE TABLE thread (id INTEGER PRIMARY KEY, account_id INTEGER, gmail_thread_id TEXT);
@@ -367,8 +367,9 @@ fn an_id_names_the_account_of_an_applet_with_several() {
     let ctx = applet_of(json!(["me@example.com", "work@example.org"]));
     let found = call(&ctx, "search", json!({ "mailboxId": 3, "query": "nothing" }));
     assert_eq!(found, json!([]));
-    let err = handler("search").unwrap()(&ctx, json!({ "query": "nothing" })).unwrap_err();
-    assert_eq!(err.code.as_deref(), Some(scope::ACCOUNT_REQUIRED));
+    // Named by nothing, the search covers every account of the Applet.
+    let found = call(&ctx, "search", json!({ "query": "lunch" }));
+    assert_eq!(found[0]["id"], json!(110));
     refused(&ctx, "search", json!({ "mailboxId": 90, "query": "x" }));
 }
 

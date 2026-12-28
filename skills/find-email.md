@@ -1,65 +1,53 @@
 # Find Email
 
-**A mail or a code that has just arrived** ("get me the RunPod code"): one call, `@rightplace/email.findNewMail` `{ from: "runpod" }`. It asks the mail server in every account and returns the newest matches with the text of the newest one; no ids needed. An empty answer means it is not there yet: wait 15 seconds, call again. The rest of this page is for older mail.
+Pass the Email Applet's `resourceId` in every call; the examples leave it out.
 
-Find messages in an Email Applet's accounts: by words, by sender, recipient, subject, date, read state, star or attachment, or on the mail server itself. The methods here read (or download into the local cache), except the ones that change the user's table columns; none changes mail. Ids come from `listAccounts` / `listMailboxes` (see `inspect-inbox`). Pass the Email Applet's `resourceId` in every call; the examples leave it out for brevity. With one account in the Applet, `accountId` can be left out; with several, name it or a `mailboxId` (`EMAIL_ACCOUNT_REQUIRED` lists them). `searchServer` and `listTable` use the inbox when no `mailboxId` or `mailbox` (`"sent"`, `"spam"`, a name) is given.
+**Start with `findMail`.** One call searches every account on this computer and asks the mail server by itself when nothing is found here.
 
-## Pick the method
+```sh
+rprp call @rightplace/email.findMail --resource <resourceId> --args '{"from":"acme","words":"receipt","after":"2025-01-01","before":"2026-01-01"}'
+```
 
-| The request | Method |
+For a mail or a code that has **just arrived** use `findNewMail` (skill `inspect-inbox`).
+
+## What the user says, and what to send
+
+| The user says | Send |
 |---|---|
-| Mail that has just arrived, a verification code, a sign-in link | `@rightplace/email.findNewMail` |
-| Words in the subject, body or participants ("the invoice from last year") | `@rightplace/email.search` |
-| Sender, recipient, subject part, date range, unread, starred, with attachments, or words plus any of these | `@rightplace/email.searchAdvanced` |
-| A mailbox as a table: the filters above plus sorting, a total, tags, and the columns the user added themselves | `@rightplace/email.listTable` |
-| Nothing found locally, mail older than what is synced, or Gmail's own search syntax | `@rightplace/email.searchServer` |
+| "the invoice from last year" | `words: "invoice"`, `after`, `before` |
+| "what Anna wrote about the contract" | `from: "anna"`, `words: "contract"` |
+| "what I sent to Sam" | `to: "sam"`, `mailbox: "sent"` |
+| "mails with attachments from Acme" | `from: "acme"`, `hasAttachment: true` |
+| "my starred mail" | `starred: true` |
+| "it must have gone to spam" | `mailbox: "spam"` |
 
-`search`, `searchAdvanced` and `searchServer` return message rows (`id`, `threadId`, `subject`, `fromAddress`, `fromName`, `date`, `snippet`, `hasAttachments`, `isSeen`, ...). Read a hit with `getBody` (then `fetchBody` + `getBody` when the body is not cached), or the whole conversation with `getThread`.
+- All conditions must hold. `from`, `to` and `subject` match any part of the text; `words` match whole words as written (English also other forms of the word: `invoices` finds `invoice`), with no typo tolerance.
+- **Use few words.** Nothing found: drop a word, try the other language (`영수증`, `receipt`, `invoice`), the company's domain in place of its name, or `subject` in place of `words`. Then `server: "always"`; Gmail also finds related word forms.
+- `more: true`: there are more; narrow it, or pass the last `date` as `before`.
+- `errors[]`: an account that could not be searched, or has no such mailbox. Say so.
+- `date` is UTC.
 
-## `search`: words
+Then read the right ones: `readMessages` `{ messageIds: [...] }`, or `{ threadId }` for the whole conversation. Report subject, sender and date, and say it when several fit: do not pick one silently.
 
-`{ query, mailboxId?, limit? }` (limit up to 200, default 50). Omit `mailboxId` to search the whole account.
+## Special searches
 
-- Each whitespace-separated word is matched literally, and every word must appear. No operators: `OR`, `-word`, `"phrase"`, `field:` and `*` are plain text.
-- Punctuation stays in the word: `e-mail`, `15FIT-157037` work.
-- English words match their stem (`invoices` finds `invoice`). There is no typo tolerance and no part-of-word match: `invoise` and `wiz` find nothing for "invoice" and "Wizz". Korean words match only as written between spaces.
-- Results are best match first, not newest first. Sort by `date` yourself when the user wants the latest.
+- **About one sender:** `getSender` `{ mailboxId, address }`: names used, how many came and went, first and last date.
+- **Gmail's own syntax** (`OR`, `-word`, `"exact phrase"`, `filename:pdf`, `larger:5M`): `searchServer` `{ query, accountId? }`.
+- **A mailbox as a table**, with sorting, a total, tags and the user's own columns: `listTable` `{ mailbox?, filters?, sort?, search?, limit?, offset? }`.
+  - `filters`: `[{ columnId, value }]`: `from`, `to`, `cc`, `subject` (part of the text); `date` (`2026-12-01~2026-12-31`); `messages` (`gte:5`); `status` (`Unread` | `Read`); `pinned` (`Pinned` | `Not pinned`); `attachments` (`With attachment` | `No attachment`); `tags` (`name|name`).
+  - The user's columns: `listTableColumns` gives their ids; filter and sort by the id, values are in `values[id]`. Set one with `setTableValue` `{ threadId, columnId, value }`, add one with `saveTableColumn`. `deleteTableColumn` deletes every value in it: confirm first. None of these changes mail.
 
-## `searchAdvanced`: filters
+## Other mail skills
 
-`{ filter: { mailboxId?, textQuery?, from?, to?, subject?, after?, before?, isUnread?, isStarred?, hasAttachment?, limit? } }`. All given conditions must hold; results are newest first.
+| For | Skill |
+|---|---|
+| A code or link that just arrived; today's mail; open, mark, move a mail | `inspect-inbox` |
+| Summaries; what waits for an answer; what was agreed | `mail-digest` |
+| Write a mail, a reply, a forward | `compose-email` |
+| Send a draft the user agreed to | `send-via-smtp` |
+| Open, compare, save attached files | `mail-attachments` |
+| Archive, bin, tag, mark many mails; unsubscribe; undo | `mail-cleanup` |
+| Tasks, tables and documents out of mail, and back | `mail-to-work` |
+| Mail does not arrive or go out; is it genuine? | `mail-trouble` |
 
-- `from`, `to`, `subject` match any part, case-insensitive: `from: "acme"` finds `billing@acme.com` and "ACME Support". This is the way to find a sender when you know only part of the name or address.
-- `after` / `before` take an ISO date or date-time (`"2026-12-01"`, `"2026-12-14T00:00:00Z"`) and compare with the message date.
-- `textQuery` works like `search` (literal words, all required).
-- `isUnread: true` with the inbox's `mailboxId` lists unread inbox mail. Without `mailboxId`, Gmail messages appear once even though they sit in several folders.
-
-Examples:
-
-- Unread mail in the inbox: `{ filter: { mailboxId: 12, isUnread: true } }`
-- What Acme sent this month with attachments: `{ filter: { from: "acme", after: "2026-12-01", hasAttachment: true } }`
-- Starred mail about the contract: `{ filter: { isStarred: true, textQuery: "contract" } }`
-
-## `listTable`: the table view, and the user's own columns
-
-`{ resourceId, mailboxId? or mailbox?, filters?, sort?, search?, limit?, offset? }` → `{ threads, total }`, one row per conversation. Filters and sort cover the whole mailbox. Call it for the Email Applet (`resourceId`): the user's columns belong to it.
-
-- `filters`: `[{ columnId, value }]`, all required. Built-in columns: `from`, `to`, `cc`, `bcc`, `subject` (part of the text); `date` (`2026-12-01~2026-12-31`); `messages` (`gte:5`); `status` (`Unread` | `Read`); `pinned` (`Pinned` | `Not pinned`); `attachments` (`With attachment` | `No attachment`); `category` (`People|Notifications|Newsletters`); `tags` (`name|name`).
-- The user's columns: `@rightplace/email.listTableColumns` `{ resourceId }` → `[{ id, name, type, options }]`. Filter and sort by the `id`; a row's values are in `values[id]`.
-- Change them: `saveTableColumn` (no `id` adds one; type text, textarea, number, date, datetime, color, select, boolean), `setTableValue` `{ resourceId, threadId, columnId, value }` (null clears), `deleteTableColumn` (deletes every value in it: confirm first). None of these changes mail.
-
-- About one sender: `@rightplace/email.getSender` `{ resourceId, mailboxId, address }` → names used, `received` / `sent` counts, first and last date, recent conversations.
-
-Example, mark a conversation as waiting: find the column named "Stage" with `listTableColumns`, then `setTableValue` with its `id` and `"Waiting"`.
-
-## `searchServer`: the mail server
-
-`{ query, accountId?, mailboxId? or mailbox?, limit? }`, for example `{ accountId: 5, query: "from:acme" }`. Asks the server, saves the matches into the local cache and returns them newest first. Slower than the local searches (seconds) and needs the network.
-
-- Gmail accounts search All Mail with Gmail's own syntax: `from:acme has:attachment after:2026/12/01`, `"exact phrase"`, `OR`, `-word`. Gmail also matches word variants the local index misses.
-- Other providers search the given mailbox's subject and text.
-- Use it when a local search finds nothing and the user expects the mail exists: the local cache may not hold it yet.
-
-## Reporting
-
-Show the user the subject, sender, date and snippet of each hit, not whole bodies. Say which method found them, and when a local search found nothing, say so before trying `searchServer`.
+Read one with `rprp applet skill --applet @rightplace/email --skill <name>`.

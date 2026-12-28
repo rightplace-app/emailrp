@@ -10,16 +10,16 @@
 //! Such a message takes the date of the mail that reached the mailbox just
 //! before it (the next lower IMAP UID); its own date is still shown as it is.
 
-use crate::{db, field, get_message_body, invoke, scope, sql::SQL_LIST_MESSAGES_BY_MAILBOX, R};
-use rp_applet_guest::{Ctx, MethodError};
+use crate::{db, invoke, read, scope, sql::SQL_LIST_MESSAGES_BY_MAILBOX, R};
+use rp_applet_guest::{now_ms, sleep_ms, Ctx, MethodError};
 use serde_json::{json, Value};
 
 /// Later than any date a real message has: two days ahead covers time zones
 /// and slightly wrong clocks. Every parsed date is UTC ISO text.
-const FUTURE: &str = "strftime('%Y-%m-%dT%H:%M:%S', 'now', '+2 days')";
+pub(crate) const FUTURE: &str = "strftime('%Y-%m-%dT%H:%M:%S', 'now', '+2 days')";
 
 /// The date of the newest well-dated mail at or below `uid` in `mailbox`.
-fn arrival(mailbox: &str, uid: &str) -> String {
+pub(crate) fn arrival(mailbox: &str, uid: &str) -> String {
     format!(
         "COALESCE((SELECT m9.date FROM message_mailbox mm9 CROSS JOIN message m9 ON m9.id = mm9.message_id \
 WHERE mm9.mailbox_id = {mailbox} AND mm9.uid <= {uid} AND m9.date <= {FUTURE} AND m9.date GLOB '[12][0-9][0-9][0-9]-*' \
@@ -61,6 +61,9 @@ const DEFAULT_LIMIT: usize = 5;
 /// What is asked of a server that cannot search by time or sender itself.
 const PLAIN_FETCH: usize = 40;
 const BODY_CHARS: usize = 6000;
+const BODY_LINKS: usize = 15;
+/// Between two looks at the server while waiting.
+const PAUSE_MS: f64 = 8_000.0;
 
 struct Wanted {
     from: String,
@@ -143,9 +146,25 @@ fn search_account(ctx: &Ctx, account: &Value, wanted: &Wanted, clock: &Value, li
 }
 
 /// The newest mail that arrived, read from the mail server: every account of
-/// the Applet, or the one named.
+/// the Applet, or the one named. With `waitSeconds` it looks again until there
+/// is one or the time is over.
 pub fn find_new_mail(ctx: &Ctx, params: Value) -> R {
-    let wanted = Wanted { from: given(&params, "from"), subject: given(&params, "subject"), text: given(&params, "text") };
+    let until = now_ms() + params.get("waitSeconds").and_then(Value::as_f64).unwrap_or(0.0) * 1000.0;
+    loop {
+        let found = look(ctx, &params)?;
+        let some = found["messages"].as_array().is_some_and(|m| !m.is_empty());
+        if some || now_ms() + PAUSE_MS > until {
+            return Ok(found);
+        }
+        let next = now_ms() + PAUSE_MS;
+        while now_ms() < next {
+            sleep_ms(100);
+        }
+    }
+}
+
+fn look(ctx: &Ctx, params: &Value) -> R {
+    let wanted = Wanted { from: given(params, "from"), subject: given(params, "subject"), text: given(params, "text") };
     let limit = params.get("limit").and_then(Value::as_u64).map_or(DEFAULT_LIMIT, |n| n as usize);
     let hours = params.get("withinHours").and_then(Value::as_f64).unwrap_or(DEFAULT_HOURS);
     let back = json!(format!("-{} seconds", (hours * 3600.0) as i64));
@@ -204,33 +223,29 @@ pub fn find_new_mail(ctx: &Ctx, params: Value) -> R {
     Ok(json!({ "messages": messages, "newestBody": newest_body, "searched": searched, "since": format!("{}Z", text(&clock, "since")) }))
 }
 
-/// The readable text of a message, downloaded when it is not on this device.
-/// Does not mark it read. A failure is said, not thrown: the list stands.
+/// The readable text and the links of a message, downloaded when it is not on
+/// this device. Does not mark it read. A failure is said, not thrown: the list
+/// stands.
 fn read_body(ctx: &Ctx, message_id: &Value) -> Value {
-    let read = || -> R {
-        invoke(ctx, "email_fetch_body", json!({ "messageId": message_id, "mailboxId": 0, "uid": 0 }))?;
-        get_message_body(ctx, json!({ "messageId": message_id }))
+    let (plain, html, error) = match read::body(ctx, message_id) {
+        Ok((plain, html)) => (plain, html, Value::Null),
+        Err(e) => (String::new(), String::new(), json!(e.message)),
     };
-    let (body, error) = match read() {
-        Ok(body) => {
-            let plain = field(&body, "bodyText").as_str().map(tidy).filter(|t| !t.is_empty());
-            (plain.unwrap_or_else(|| html_text(text(&body, "bodyHtml"))), Value::Null)
-        }
-        Err(e) => (String::new(), json!(e.message)),
-    };
-    let cut: String = body.chars().take(BODY_CHARS).collect();
-    json!({ "messageId": message_id, "truncated": cut.len() < body.len(), "text": cut, "error": error })
+    let (shown, truncated) = read::cut(&read::readable(&plain, &html), BODY_CHARS);
+    let mut links = read::links(&plain, &html);
+    links.truncate(BODY_LINKS);
+    json!({ "messageId": message_id, "truncated": truncated, "text": shown, "links": links, "error": error })
 }
 
 /// Lines trimmed, blank runs and invisible preview padding removed.
-fn tidy(raw: &str) -> String {
+pub(crate) fn tidy(raw: &str) -> String {
     let visible: String = raw.chars().filter(|c| !matches!(c, '\u{ad}' | '\u{34f}' | '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{feff}')).collect();
     let lines = visible.lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "));
     lines.filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
 /// The text of an HTML-only mail, enough to read it and find a code in it.
-fn html_text(html: &str) -> String {
+pub(crate) fn html_text(html: &str) -> String {
     let lower = html.to_ascii_lowercase();
     let mut out = String::new();
     let mut at = 0;
@@ -258,7 +273,7 @@ fn html_text(html: &str) -> String {
     tidy(&entities(&out))
 }
 
-fn entities(raw: &str) -> String {
+pub(crate) fn entities(raw: &str) -> String {
     let mut out = String::new();
     let mut rest = raw;
     while let Some(i) = rest.find('&') {
