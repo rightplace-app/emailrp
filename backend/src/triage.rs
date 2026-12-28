@@ -214,6 +214,13 @@ pub fn tidy_mail(ctx: &Ctx, params: Value) -> R {
     if removes && narrow == 0 {
         return Err(MethodError::coded("EMAIL_TIDY_TOO_WIDE", format!("\"{action}\" needs a condition: from, senders, subject, text, category, olderThanDays, newerThanDays or messageIds.")));
     }
+    if removes {
+        let role = db::query(ctx, "SELECT role FROM mailbox WHERE id = ?", vec![mailbox.clone()])?;
+        let role = role.first().map(|r| text(r, "role").to_owned()).unwrap_or_default();
+        if role == action || (action == "archive" && role == "all") {
+            return Err(MethodError::coded("EMAIL_BAD_REQUEST", format!("The mail in this mailbox ({role}) is already out of the inbox; name the mailbox to {action} from.")));
+        }
+    }
     // A message that is already as asked is not counted.
     filter.push_str(match action.as_str() {
         "markRead" => " AND x.is_seen = 0",

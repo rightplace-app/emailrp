@@ -252,6 +252,7 @@ fn tidying_shows_first_and_does_what_was_confirmed() {
     call(&ctx, "tidyMail", json!({ "accountId": 1, "action": "markRead", "from": "PAPER.com", "apply": true, "expected": 1 }));
     assert_eq!(of(&calls.borrow(), "mail.setFlags")[0]["input"], json!({ "messageIds": [204], "mailboxId": 3, "isSeen": true }));
     assert_eq!(call(&ctx, "tidyMail", json!({ "accountId": 1, "action": "trash", "senders": ["News@paper.com", "noreply@shop.com"] }))["matched"], 2);
+    assert_eq!(refused(&ctx, "tidyMail", json!({ "accountId": 1, "action": "trash", "mailbox": "trash", "from": "x" })), "EMAIL_BAD_REQUEST");
     assert_eq!(refused(&ctx, "tidyMail", json!({ "accountId": 1, "action": "trash", "unread": true })), "EMAIL_TIDY_TOO_WIDE");
     assert_eq!(refused(&ctx, "tidyMail", json!({ "accountId": 1, "action": "markRead", "messageIds": [900] })), scope::NOT_IN_ACCOUNT);
 }
