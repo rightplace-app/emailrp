@@ -7,6 +7,8 @@ use serde_json::{json, Value};
 
 const DEFAULT_LIMIT: usize = 20;
 const SNIPPET: usize = 140;
+const NOT_ON_SERVER: &str = "email_mailbox_not_searched_on_server";
+const NO_SERVER_SEARCH: &str = "Gmail's server search does not reach Trash and Spam: only the mail on this computer was searched.";
 
 fn given(params: &Value, key: &str) -> String {
     text(params, key).split_whitespace().collect::<Vec<_>>().join(" ")
@@ -88,8 +90,21 @@ fn local(ctx: &Ctx, account: &Value, params: &Value, limit: usize) -> Result<Vec
     Ok(rows)
 }
 
+/// Gmail's term for one mailbox. Core searches All Mail there, so a folder that
+/// is not named in the query is not a condition at all. `None`: All Mail does not
+/// hold this folder's mail.
+pub(crate) fn gmail_place(role: &str, path: &str) -> Option<String> {
+    match role {
+        "trash" | "spam" => None,
+        "inbox" | "sent" | "drafts" => Some(format!("in:{role}")),
+        "starred" | "important" => Some(format!("is:{role}")),
+        "all" | "archive" => Some(String::new()),
+        _ => Some(format!("label:{}", path.to_lowercase().replace([' ', '/', '"', '(', ')'], "-"))),
+    }
+}
+
 /// The same conditions in Gmail's search syntax.
-fn gmail_query(params: &Value) -> String {
+fn gmail_query(params: &Value, place: &str) -> String {
     let quoted = |v: &str| format!("\"{}\"", v.replace('"', " "));
     let mut parts: Vec<String> = Vec::new();
     for (key, operator) in [("from", "from:"), ("to", "to:"), ("subject", "subject:")] {
@@ -113,9 +128,8 @@ fn gmail_query(params: &Value) -> String {
             parts.push(term.into());
         }
     }
-    match given(params, "mailbox").to_lowercase().as_str() {
-        role @ ("inbox" | "sent") => parts.push(format!("in:{role}")),
-        _ => {}
+    if !place.is_empty() {
+        parts.push(place.into());
     }
     parts.join(" ")
 }
@@ -123,10 +137,16 @@ fn gmail_query(params: &Value) -> String {
 fn on_server(ctx: &Ctx, account: &Value, params: &Value, limit: usize) -> Result<Vec<Value>, MethodError> {
     let id = &account["id"];
     let gmail = matches!(text(account, "provider"), "gmail" | "google");
-    let named = Some(text(params, "mailbox")).filter(|m| !m.trim().is_empty() && !gmail).unwrap_or("inbox");
-    let mailbox = scope::mailbox_of(ctx, id.as_i64().unwrap_or(0), named)?;
+    let named = Some(text(params, "mailbox")).filter(|m| !m.trim().is_empty());
+    let mailbox = scope::mailbox_of(ctx, id.as_i64().unwrap_or(0), named.unwrap_or("inbox"))?;
+    let mut place = String::new();
+    if gmail && named.is_some() {
+        let row = db::query(ctx, "SELECT role, path FROM mailbox WHERE id = ?", vec![mailbox.clone()])?;
+        let row = row.first().cloned().unwrap_or_default();
+        place = gmail_place(text(&row, "role"), text(&row, "path")).ok_or_else(|| MethodError::coded(NOT_ON_SERVER, NO_SERVER_SEARCH))?;
+    }
     let one = ["words", "from", "to", "subject"].into_iter().map(|k| given(params, k)).find(|v| !v.is_empty());
-    let query = if gmail { gmail_query(params) } else { one.unwrap_or_default() };
+    let query = if gmail { gmail_query(params, &place) } else { one.unwrap_or_default() };
     if query.is_empty() {
         return Ok(Vec::new());
     }
@@ -172,7 +192,12 @@ pub fn find_mail(ctx: &Ctx, params: Value) -> R {
         for account in &accounts {
             match on_server(ctx, account, &params, limit) {
                 Ok(found) => rows.extend(found),
-                Err(e) => errors.push(json!({ "account": account["email"], "error": e.message })),
+                Err(e) => {
+                    if server == "always" && e.code.as_deref() == Some(NOT_ON_SERVER) {
+                        rows.extend(local(ctx, &account["id"], &params, limit)?);
+                    }
+                    errors.push(json!({ "account": account["email"], "error": e.message }))
+                }
             }
         }
     }

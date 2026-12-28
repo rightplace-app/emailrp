@@ -24,7 +24,7 @@ For a mail or a code that has **just arrived** use `findNewMail` (skill `inspect
 - All conditions must hold. `from`, `to` and `subject` match any part of the text; `words` match whole words as written (English also other forms of the word: `invoices` finds `invoice`), with no typo tolerance.
 - **Use few words.** Nothing found: drop a word, try the other language (`영수증`, `receipt`, `invoice`), the company's domain in place of its name, or `subject` in place of `words`. Then `server: "always"`; Gmail also finds related word forms.
 - `more: true`: there are more; narrow it, or pass the last `date` as `before`.
-- `errors[]`: an account that could not be searched, or has no such mailbox. Say so.
+- `errors[]`: an account that could not be searched, or has no such mailbox. Say so. Gmail's server search does not reach Trash and Spam: there only the mail on this computer is searched.
 - `date` is UTC.
 
 Then read the right ones: `readMessages` `{ messageIds: [...] }`, or `{ threadId }` for the whole conversation. Report subject, sender and date, and say it when several fit: do not pick one silently.

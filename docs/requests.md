@@ -8,12 +8,12 @@ takes. When a tool or a skill changes, go through the ones it touches; add the o
 | ✅ | The calls of this way were run on the real app, on two Gmail accounts (2026-12-28) |
 | 🟡 | Its mail calls were run; the whole way, with the other Applet, the browser or many recipients, was not |
 | 🧪 | Run in the backend's tests only |
-| ⏳ | Needs a RightPlace with `mail.addDraftFile` (in Core source since 2026-12-28, not in a build yet) |
+| ⏳ | Needs a RightPlace newer than 1.0.0-rc.21: attaching a file from the computer (`mail.addDraftFile`), and archiving on Gmail, which up to that version leaves the mail in Gmail's own inbox |
 | ⛔ | Not possible with mail; the skill says so and what to do in its place |
 
 No other mail server than Gmail was tried. Changing mails was tried on marked test mails only.
 
-**109 requests:** ✅ 72, 🟡 29, 🧪 4, ⏳ 2, ⛔ 2
+**110 requests:** ✅ 69, 🟡 29, 🧪 4, ⏳ 6, ⛔ 2
 
 ## A. New mail
 
@@ -105,18 +105,19 @@ No other mail server than Gmail was tried. Changing mails was tried on marked te
 
 | | Request | Skill | Way | |
 |---|---|---|---|---|
-| F1 | clean up my inbox | `mail-cleanup` | listSenders, tidyMail | ✅ |
-| F2 | 뉴스레터 전부 보관해줘 (archive all newsletters) | `mail-cleanup` | listSenders, tidyMail senders | ✅ |
+| F1 | clean up my inbox | `mail-cleanup` | listSenders, tidyMail | ⏳ |
+| F2 | 뉴스레터 전부 보관해줘 (archive all newsletters) | `mail-cleanup` | listSenders, tidyMail senders | ⏳ |
 | F3 | unsubscribe me from these newsletters | `mail-cleanup` | readMessages unsubscribe, browser | 🟡 |
 | F4 | 구독 해지 링크 찾아줘 (find the unsubscribe links) | `mail-cleanup` | listSenders, readMessages | ✅ |
-| F5 | 한 달 지난 알림 메일 다 치워줘 (remove notification emails older than a month) | `mail-cleanup` | tidyMail olderThanDays | ✅ |
+| F5 | 한 달 지난 알림 메일 다 치워줘 (remove notification emails older than a month) | `mail-cleanup` | tidyMail olderThanDays | ⏳ |
 | F6 | 전부 읽음으로 바꿔줘 (mark all emails as read) | `mail-cleanup` | tidyMail markRead | ✅ |
 | F7 | 이 회사에서 온 메일 전부 휴지통에 버려 (move all emails from this company to the trash) | `mail-cleanup` | tidyMail trash from | ✅ |
 | F8 | 프로젝트 메일에 태그 붙여줘 (tag the project emails) | `mail-cleanup` | tidyMail tag | ✅ |
 | F9 | 방금 보관한 거 되돌려줘 (undo the archiving of the emails I just archived) | `mail-cleanup` | move | ✅ |
-| F10 | 별표 한 건 빼고 정리해줘 (clean up my emails except the starred ones) | `mail-cleanup` | tidyMail, starred stays | ✅ |
+| F10 | 별표 한 건 빼고 정리해줘 (clean up my emails except the starred ones) | `mail-cleanup` | tidyMail, starred stays | ⏳ |
 | F11 | 누가 내 받은편지함을 제일 많이 채우고 있어? (who fills up my inbox the most) | `mail-cleanup` | listSenders | ✅ |
 | F12 | 앞으로 이 사람 메일은 자동으로 보관해줘 (always archive emails from this sender automatically) | `mail-cleanup` | not possible: the provider's own rules | ⛔ |
+| F13 | 이 태그 없애줘 (delete this email tag) | `mail-cleanup` | listTags, deleteTag | ✅ |
 
 ## G. Trouble and doubt
 
@@ -167,5 +168,5 @@ No other mail server than Gmail was tried. Changing mails was tried on marked te
 ## Can an agent find the skill?
 
 `rprp discover skill` was asked with the English wording of each request, beside all other installed Applets
-(2026-12-28): the skill named above came first for 85 of the 109 and among the first three for 101. Every mail skill
+(2026-12-28): the skill named above came first for 91 of the first 109 and among the first three for 103. Every mail skill
 ends with a table of the others, so an agent that opens the neighbouring one still gets there.

@@ -105,6 +105,7 @@ email_methods! {
     createTag => create_tag,
     tagMessages => tag_messages,
     untagMessages => untag_messages,
+    deleteTag => delete_tag,
     tagsForMessages => tags_for_messages,
     listTags => list_tags,
     search => search_accounts,
@@ -607,6 +608,14 @@ fn untag_messages(ctx: &Ctx, params: Value) -> R {
     let mut args = vec![field(input, "tagId")];
     args.extend(ids);
     db::exec(ctx, &sql, args)?;
+    Ok(Value::Null)
+}
+
+/// The tag goes from every message too; the messages stay as they are.
+fn delete_tag(ctx: &Ctx, params: Value) -> R {
+    let tag = field(&params["input"], "tagId");
+    db::exec(ctx, "DELETE FROM message_tag WHERE tag_id = ?", vec![tag.clone()])?;
+    db::exec(ctx, "DELETE FROM tag WHERE id = ?", vec![tag])?;
     Ok(Value::Null)
 }
 

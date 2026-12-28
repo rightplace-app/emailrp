@@ -303,3 +303,25 @@ fn twenty_long_mails_stay_one_answer_and_photos_are_attachments() {
     assert_eq!(whole["messages"][0]["text"].as_str().unwrap().chars().count(), 3000);
     assert_eq!(call(&ctx, "readMessages", json!({ "messageIds": [110] }))["messages"][0]["attachments"][0]["filename"], "IMG_1.jpg");
 }
+
+#[test]
+fn a_gmail_server_search_keeps_to_the_mailbox_that_was_named() {
+    let (ctx, calls) = applet(
+        "ALTER TABLE mailbox ADD COLUMN path TEXT;
+        UPDATE account SET provider = 'google' WHERE id = 1;
+        INSERT INTO mailbox (id, account_id, role, name, path, total_messages) VALUES (6, 1, 'drafts', 'Drafts', '[Gmail]/Drafts', 1), (7, 1, NULL, 'Big Clients', 'Work/Big Clients', 1);",
+    );
+    let ask = |mailbox: &str| {
+        calls.borrow_mut().clear();
+        let answer = crate::find::find_mail(&ctx, json!({ "accountId": 1, "subject": "Invoice", "mailbox": mailbox, "server": "always" })).unwrap();
+        let query = calls.borrow().iter().find(|(op, _)| op == "mail.serverSearch").map(|(_, p)| p["query"].as_str().unwrap().to_owned());
+        (query, answer)
+    };
+    assert_eq!(ask("inbox").0.unwrap(), "subject:\"Invoice\" in:inbox");
+    assert_eq!(ask("drafts").0.unwrap(), "subject:\"Invoice\" in:drafts");
+    assert_eq!(ask("Big Clients").0.unwrap(), "subject:\"Invoice\" label:work-big-clients");
+    // All Mail holds no Trash: the mail on this computer answers, and says so.
+    let (query, answer) = ask("trash");
+    assert_eq!(query, None);
+    assert!(answer["errors"][0]["error"].as_str().unwrap().contains("Trash and Spam"), "{answer}");
+}

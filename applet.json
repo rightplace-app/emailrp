@@ -2641,6 +2641,43 @@
       ]
     },
     {
+      "name": "@rightplace/email.deleteTag",
+      "category": "tags",
+      "permission": "email:write",
+      "defaultEnabled": true,
+      "description": "Delete a tag of an account (`listTags`). It goes from every message that has it; the messages themselves stay.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "tagId": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "tagId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "null"
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
       "name": "@rightplace/email.tagsForMessages",
       "category": "tags",
       "permission": "email:read",
@@ -6136,6 +6173,7 @@
     "@rightplace/email.createTag",
     "@rightplace/email.tagMessages",
     "@rightplace/email.untagMessages",
+    "@rightplace/email.deleteTag",
     "@rightplace/email.tagsForMessages",
     "@rightplace/email.listTags",
     "@rightplace/email.search",
