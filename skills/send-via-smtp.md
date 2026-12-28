@@ -27,6 +27,15 @@ It sends the saved draft as it is, attachments included, and answers with what w
 
 `send` `{ input: { accountId, to, subject, bodyText, ... } }` sends fields without a draft, quote or signature. It is for automations the user has set up with fixed texts.
 
+## What is not possible
+
+Say so at once, do not look for a way:
+
+- **Take back or change a sent mail.** Offer a short correction: skill `compose-email`.
+- **See whether it was read, or ask for a read receipt.** `findMail` `{ from }` shows whether they answered.
+- **Send later or at intervals.** Leave the draft and make a Task with the date.
+- **Encrypt it or put a password on it.** Offer to put the secret part into a file with a password that the user makes, and to tell the password another way than by mail.
+
 ## Other mail skills
 
 | For | Skill |

@@ -15,6 +15,7 @@ Archive, bin, mark or tag many mails by a rule, and stop newsletters. Pass the E
 - The rule: `from`, `senders` (exact addresses), `subject`, `text`, `olderThanDays`, `newerThanDays`, `unread`, `category`, `messageIds`; all given ones must hold. `mailbox` is the inbox unless given. One account per call.
 - **Prefer `archive`:** the mail leaves the inbox and can still be found. `trash` only when the user says delete; the mail server empties Trash after a while. Nothing here deletes for good.
 - Starred mail stays unless `includeStarred`.
+- **"Empty my inbox", "delete everything I have read":** archiving and binning need a condition; `olderThanDays: 0` means all of it (with `unread: false`: all that was read). Say plainly that this is the whole mailbox and how many mails, and offer `listSenders` or `olderThanDays: 30` first.
 - `category` is a guess, and says `person` for much bulk mail. Do not clean up by it alone.
 
 ## "Clean up my inbox"
@@ -38,6 +39,12 @@ Archive, bin, mark or tag many mails by a rule, and stop newsletters. Pass the E
 - Marked, starred: the opposite action with `messageIds`.
 - Tagged: `untagMessages` `{ input: { messageIds, tagId } }` (ids from `listTags`). `deleteTag` `{ input: { tagId } }` removes the tag from all mail; ask first.
 - Leave a few seconds between two changes to the same mails.
+
+## What is not possible here
+
+- **Making, renaming or deleting mail folders, blocking a sender, rules for new mail:** in the mail provider's own settings. Tags (`tidyMail` with `tag`) do much of what a folder does, and `move` files mail into a folder that exists.
+- **Deleting only the attachment, or seeing how much space is left.** The largest mails on Gmail: `searchServer` `{ accountId, query: "larger:10M" }`.
+- **Exporting the whole mailbox:** the mail provider offers that. Single mails go into a document: skill `mail-to-work`.
 
 ## Other mail skills
 

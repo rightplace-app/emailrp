@@ -1,0 +1,29 @@
+{
+  "format": "chunk-1",
+  "requests": [
+    "no emails are coming in",
+    "I want to report a scam email",
+    "why did my email bounce",
+    "undelivered mail returned to sender",
+    "did my email really go out",
+    "they say they never received my email",
+    "my email is stuck and is not sent",
+    "the email account asks me to sign in again",
+    "which email accounts are connected",
+    "add or remove an email account",
+    "since the password change my email does not work",
+    "an email is missing here but it is on my phone",
+    "emails from this person never arrive",
+    "why do good emails land in spam",
+    "is this email genuine or fake",
+    "this email looks like phishing",
+    "can I trust the link in this email",
+    "I clicked the link in a strange email",
+    "an email from my boss asks me for money, is it a scam",
+    "is somebody else using my email account",
+    "the number of unread emails is wrong",
+    "is the email sync still running",
+    "open the email settings and notifications",
+    "can I read my emails offline and where are they stored"
+  ]
+}

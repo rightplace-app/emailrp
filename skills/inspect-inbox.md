@@ -41,6 +41,10 @@ It asks the mail server in every account, so the mail is found before the app ha
 - Tell the user only what they asked for: the code and who sent it when, not the whole mail.
 - `list`, `listMessages`, `search`, `searchAdvanced` and `listTable` return long rows. More than about 20 of them are put aside and answered with a `kv_id`; read it with `rprp kv get <kv_id> --jq '<filter>'`, or use `findMail`.
 
+## What is not possible here
+
+Printing a mail or copying a web link to it: the user prints from the mail provider's page. In the app, "Copy context" on a mail gives an id that an agent can open.
+
 ## Other mail skills
 
 | For | Skill |

@@ -1,0 +1,29 @@
+{
+  "format": "chunk-1",
+  "requests": [
+    "write an email to Peter that the meeting moves",
+    "reply to this email and say thank you",
+    "draft a friendly reply that says no",
+    "reply to all that the date is fine",
+    "reply to this email that I cannot come on that day",
+    "forward this email to my colleague with a short note",
+    "write the same email as last time with a new date",
+    "an email asking my boss for time off",
+    "an invitation or announcement email to the whole club",
+    "an email to the school that my child is sick",
+    "a reminder email about an open bill",
+    "suggest a few replies to this email",
+    "make the email draft shorter",
+    "make the email draft friendlier",
+    "change a sentence in my email draft",
+    "check my email draft for mistakes",
+    "answer every question in this email",
+    "change the subject, the recipient or the cc of the email draft",
+    "answer this email in French",
+    "write the email the way I usually write",
+    "attach the price list to a new email",
+    "put a table, a link or a picture into the email text",
+    "which email drafts did I not finish",
+    "delete my email draft"
+  ]
+}

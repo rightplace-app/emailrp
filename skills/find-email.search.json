@@ -1,0 +1,29 @@
+{
+  "format": "chunk-1",
+  "requests": [
+    "find the email with my booking reference",
+    "the email from the dentist",
+    "the email about the parking permit",
+    "the email that says my order was cancelled",
+    "where is the email with the address of the venue",
+    "did I ever get an email with the door code",
+    "emails from this company",
+    "emails from December, or between two dates",
+    "all emails between Julia and me, newest first",
+    "the last email I sent to Peter",
+    "find my reply or the email I sent to the landlord",
+    "emails with a PDF from February",
+    "all emails that mention the budget",
+    "emails with the word urgent in the subject",
+    "how many emails has Peter sent me",
+    "when did I first get an email from this shop",
+    "who emailed me about the job opening",
+    "an email in which somebody wrote about a boat",
+    "what is Julia's email address",
+    "search the spam and the trash for an email",
+    "my starred emails from this spring",
+    "the email with the meeting link",
+    "search the mail server for old emails that are not here",
+    "show my emails in a table and sort them"
+  ]
+}

@@ -205,7 +205,7 @@ pub fn find_mail(ctx: &Ctx, params: Value) -> R {
     let more = rows.len() > limit;
     rows.truncate(limit);
     // The mails that are read below say it better, and need the room.
-    let snippet = if params.get("read").is_some() { SNIPPET / 2 } else { SNIPPET };
+    let (snippet, snippets) = if params.get("read").is_some() { (SNIPPET / 2, 2_500) } else { (SNIPPET, 7_000) };
     let messages: Vec<Value> = rows
         .iter()
         .map(|r| {
@@ -214,7 +214,7 @@ pub fn find_mail(ctx: &Ctx, params: Value) -> R {
             let mut row = json!({
                 "id": r["id"], "threadId": r["thread_id"], "accountId": r["account_id"], "date": text(r, "k").chars().take(16).collect::<String>(),
                 "from": match text(r, "from_name") { "" => from.clone(), name => format!("{name} <{from}>") },
-                "subject": r["subject"], "snippet": cut_bytes(&cut(&arrived::tidy(text(r, "snippet")).replace('\n', " "), snippet).0, 7_000 / limit.max(1)).0,
+                "subject": r["subject"], "snippet": cut_bytes(&cut(&arrived::tidy(text(r, "snippet")).replace('\n', " "), snippet).0, snippets / limit.max(1)).0,
                 "unread": r["is_seen"] == json!(0), "hasAttachments": r["has_attachments"] != json!(0),
             });
             if sent {

@@ -1,0 +1,29 @@
+{
+  "format": "chunk-1",
+  "requests": [
+    "clean up my inbox, it is a mess",
+    "delete all advertising emails",
+    "archive the emails older than two months",
+    "move all emails from this shop to the trash",
+    "stop these newsletter emails",
+    "unsubscribe me from this mailing list",
+    "which newsletters am I subscribed to",
+    "who sends me the most emails",
+    "mark all my emails as read",
+    "empty my spam folder",
+    "tag these emails as Family",
+    "rename or remove an email tag",
+    "delete old notification emails but keep the starred ones",
+    "delete the emails I have already read",
+    "bring back the emails I just deleted",
+    "undo the last email clean-up",
+    "move all emails about bills into a folder",
+    "make a rule that files emails from this sender",
+    "block this email sender",
+    "free up space in my mailbox",
+    "keep only emails from real people in the inbox",
+    "this email was sorted wrong, it is no newsletter",
+    "how many emails would be deleted",
+    "I get too many emails, reduce them"
+  ]
+}

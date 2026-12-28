@@ -3258,7 +3258,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 10,
-            "description": "Also read the first mails, this many, and return their text in `read`, in the form of `readMessages`. Saves the second call; use it whenever you would read them next."
+            "description": "Also read the first mails, this many, and return their text in `read`, in the form of `readMessages`. Saves the second call; use it whenever you would read them next. Fewer beside a long list, so that the answer stays short."
           }
         },
         "additionalProperties": false
@@ -3533,6 +3533,9 @@
                       }
                     }
                   }
+                },
+                "linksLeftOut": {
+                  "type": "integer"
                 },
                 "error": {
                   "type": [
@@ -3976,7 +3979,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 10,
-            "description": "Also read the first conversations, this many, and return their text in `read`, in the form of `readMessages`. Saves the second call; use it whenever you would read them next."
+            "description": "Also read the first conversations, this many, and return their text in `read`, in the form of `readMessages`. Saves the second call; use it whenever you would read them next. Fewer beside a long list, so that the answer stays short."
           }
         },
         "additionalProperties": false

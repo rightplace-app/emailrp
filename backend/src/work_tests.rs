@@ -355,3 +355,42 @@ fn a_found_mail_is_read_in_the_same_call() {
     assert!(calls.borrow().is_empty(), "its text is here already");
     assert_eq!(call(&ctx, "findMail", json!({ "accountId": 1, "subject": "Invoice" }))["read"], json!([]));
 }
+
+#[test]
+fn a_long_list_with_long_mails_stays_within_one_answer() {
+    let mut more = String::new();
+    for id in 1000..1050 {
+        more.push_str(&format!(
+            "INSERT INTO message (id, account_id, thread_id, subject, from_address, from_name, snippet, date) VALUES ({id}, 1, {id}, 'A long subject line about the plans for the {id}th week', 'somebody.with.a.name@example.net', 'Somebody With a Name', '{s}', '2026-12-01T10:00:00');
+             INSERT INTO message_mailbox (message_id, mailbox_id, uid, is_seen, is_flagged) VALUES ({id}, 1, {id}, 0, 0);
+             INSERT INTO message_body (message_id, body_text) VALUES ({id}, '{b}');",
+            s = "words of the mail ".repeat(12),
+            b = "긴 메일의 본문입니다. ".repeat(300),
+        ));
+    }
+    let (ctx, _) = applet(&more);
+    let found = call(&ctx, "findMail", json!({ "accountId": 1, "from": "somebody", "limit": 50, "read": 10 }));
+    let read = found["read"].as_array().unwrap();
+    assert_eq!(found["messages"].as_array().unwrap().len(), 50);
+    assert!(!read.is_empty() && read.iter().all(|m| m["text"].as_str().unwrap().len() > 100));
+    assert!(found.to_string().len() < 19_500, "{}", found.to_string().len());
+}
+
+#[test]
+fn many_long_links_stay_within_one_answer() {
+    let mut more = String::new();
+    for id in 2000..2003 {
+        let html: String = (0..40).map(|n| format!("<a href=\"https://news.example/{id}/{n}/{}\">Story {n}</a> ", "x".repeat(400))).collect();
+        more.push_str(&format!(
+            "INSERT INTO message (id, account_id, thread_id, subject, from_address, date) VALUES ({id}, 1, {id}, 'News', 'news@example.net', '2026-12-01T10:00:00');
+             INSERT INTO message_body (message_id, body_html) VALUES ({id}, '{html}');"
+        ));
+    }
+    let (ctx, _) = applet(&more);
+    let got = call(&ctx, "readMessages", json!({ "messageIds": [2000, 2001, 2002], "includeLinks": true }));
+    assert!(got.to_string().len() < 19_500, "{}", got.to_string().len());
+    for m in got["messages"].as_array().unwrap() {
+        let (kept, gone) = (m["links"].as_array().unwrap().len() as u64, m["linksLeftOut"].as_u64().unwrap());
+        assert!(kept >= 5 && kept + gone == 40, "{kept} {gone}");
+    }
+}

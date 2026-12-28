@@ -14,9 +14,14 @@ const DEFAULT_CHARS: usize = 4000;
 const DEFAULT_BYTES: usize = 10_000;
 /// What the whole answer may take, with names, links and addresses.
 const ANSWER_BYTES: usize = 18_000;
+/// Below this much for each, reading a mail beside a list is not worth it; about
+/// `ROW_BYTES` of it are names, addresses and ids.
+const READ_BYTES: usize = 700;
+const ROW_BYTES: usize = 400;
 /// Downloads stop here, so the call answers within its `timeoutMs` (60 s).
 const BUDGET_MS: f64 = 40_000.0;
 const MAX_LINKS: usize = 40;
+const MIN_LINKS: usize = 5;
 const PHOTO_BYTES: i64 = 40_000;
 const ATTACHMENT_CHARS: usize = 12_000;
 /// Bytes of a text attachment that are read into the answer.
@@ -197,15 +202,23 @@ pub fn read_messages(ctx: &Ctx, params: Value) -> R {
 }
 
 /// The first mails a finding method answers with, read in the same call: a
-/// caller that looks for a mail nearly always reads it next. `room` is what the
-/// rest of the answer leaves.
+/// caller that looks for a mail nearly always reads it next. `rest` is the size
+/// of the rest of the answer. Beside a long list fewer mails are read than asked
+/// for: an answer over the limit would cost the caller another call.
 pub(crate) fn read_first(ctx: &Ctx, params: &Value, found: &[Value], id: &str, rest: usize) -> R {
+    let room = ANSWER_BYTES.saturating_sub(rest).max(2_000);
     let wanted = params.get("read").and_then(Value::as_u64).unwrap_or(0) as usize;
-    let ids: Vec<Value> = found.iter().take(wanted).map(|row| row[id].clone()).collect();
+    let ids: Vec<Value> = found.iter().take(wanted.min(room / READ_BYTES)).map(|row| row[id].clone()).collect();
     if ids.is_empty() {
         return Ok(json!([]));
     }
-    Ok(read_within(ctx, json!({ "messageIds": ids }), ANSWER_BYTES.saturating_sub(rest).max(2_000))?["messages"].take())
+    let mut read = read_within(ctx, json!({ "messageIds": ids }), room)?["messages"].take();
+    if let Some(mails) = read.as_array_mut() {
+        while mails.len() > 1 && json!(mails).to_string().len() > room {
+            mails.pop();
+        }
+    }
+    Ok(read)
 }
 
 fn read_within(ctx: &Ctx, params: Value, room: usize) -> R {
@@ -231,7 +244,7 @@ fn read_within(ctx: &Ctx, params: Value, room: usize) -> R {
         rows
     };
     let mut messages = Vec::new();
-    let share = DEFAULT_BYTES.min(room) / rows.len().max(1);
+    let share = DEFAULT_BYTES.min(room.saturating_sub(ROW_BYTES * rows.len())) / rows.len().max(1);
     for row in &rows {
         let id = &row["id"];
         let read = match now_ms() - started < BUDGET_MS {
@@ -266,12 +279,22 @@ fn read_within(ctx: &Ctx, params: Value, room: usize) -> R {
             "to": address_list(row, "to_addresses"), "cc": address_list(row, "cc_addresses"), "date": row["date"],
             "isSeen": row["is_seen"] != json!(0), "text": shown, "truncated": truncated, "quotedLeftOut": had_quote,
             "attachments": attachments, "unsubscribe": unsubscribe(&links),
-            "links": if with_links { json!(links) } else { json!([]) }, "error": error,
+            "links": if with_links { json!(links) } else { json!([]) }, "linksLeftOut": 0, "error": error,
         }));
     }
-    // Long names and links can still make it too long: shorten the texts more.
+    // Links of advertising mail run to hundreds of characters each: the last ones of the
+    // mail with the most go first, and how many went is said.
+    let mut over = json!(messages).to_string().len().saturating_sub(room);
+    while over > 0 {
+        let size = |m: &Value| m["links"].as_array().map_or(0, |l| if l.len() > MIN_LINKS { json!(l).to_string().len() } else { 0 });
+        let Some(message) = messages.iter_mut().max_by_key(|m| size(m)).filter(|m| size(m) > 0) else { break };
+        let gone = message["links"].as_array_mut().and_then(Vec::pop).map_or(0, |l| l.to_string().len() + 1);
+        message["linksLeftOut"] = json!(message["linksLeftOut"].as_u64().unwrap_or(0) + 1);
+        over = over.saturating_sub(gone);
+    }
+    // Long names can still make it too long: shorten the texts more.
     let mut limit = share;
-    while asked.is_none() && !with_links && limit > 100 && json!(messages).to_string().len() > room {
+    while asked.is_none() && limit > 100 && json!(messages).to_string().len() > room {
         limit = limit * 4 / 5;
         for message in &mut messages {
             let (fits, less) = cut_bytes(text(message, "text"), limit);

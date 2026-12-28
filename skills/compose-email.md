@@ -34,6 +34,13 @@ Not to be sent now: leave it as a draft. `listDrafts` `{ accountId }` lists draf
 
 A mail cannot be scheduled: save the draft and make a reminder where the user keeps them (a Task with a date), or send it when they ask.
 
+## What is not possible here
+
+- **An automatic answer while the user is away:** it is set in the mail provider's own settings. Offer to write its text.
+- **Changing the signature:** the user does it in the Email settings of RightPlace. `signature: false` leaves it out of one mail.
+- **Very large files:** many mail servers refuse more than about 25 MB, and `files` takes about 8 MB. Offer a link to the file.
+- **Templates:** keep the text in a document, or start from an earlier mail (`findMail` `{ mailbox: "sent", read: 1 }`).
+
 ## Other mail skills
 
 | For | Skill |

@@ -1,0 +1,29 @@
+{
+  "format": "chunk-1",
+  "requests": [
+    "summarize the emails that came today",
+    "an overview of my emails while I was travelling",
+    "which emails are important right now",
+    "which emails do I still have to answer",
+    "who is waiting for my reply to their email",
+    "who has not replied to my email yet",
+    "sum up this long email in two sentences",
+    "what does the sender of this email want from me",
+    "explain this email in simple words",
+    "translate this Spanish email",
+    "what was decided in this email conversation",
+    "how did the email discussion with the supplier end",
+    "which emails have a due date this week",
+    "what did I promise in my emails",
+    "brief me on my emails with Peter before our call",
+    "summarize my newsletters",
+    "list my unanswered emails by urgency",
+    "did any customer sound unhappy in an email this month",
+    "do I need to react to this email",
+    "compare the first and the last offer in this email thread",
+    "my morning email report",
+    "what is still open in this email thread",
+    "how many emails do I get a day",
+    "who agreed and who refused in the emails"
+  ]
+}

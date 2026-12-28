@@ -1,0 +1,29 @@
+{
+  "format": "chunk-1",
+  "requests": [
+    "yes, send it",
+    "looks good, send the draft",
+    "go ahead and send that",
+    "send it off now",
+    "ok, send",
+    "fine, out with it",
+    "send the reply we just wrote",
+    "send all the drafts we prepared",
+    "send each of them their own copy",
+    "send the finished draft to Peter now",
+    "confirmed, send it",
+    "can I unsend it after it is sent",
+    "take back an email that was already sent",
+    "do not send it yet",
+    "send the same text to twenty people, each with their name",
+    "approved, please send",
+    "send the corrected version",
+    "I have read the draft, it can go out",
+    "send it and tell me when it is out",
+    "yes please go ahead",
+    "send my draft from yesterday",
+    "send the second draft, not the first",
+    "send the email later, encrypted or with a read receipt",
+    "send one email to a list of two hundred people"
+  ]
+}

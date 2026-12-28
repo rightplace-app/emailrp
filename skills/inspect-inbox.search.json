@@ -1,0 +1,29 @@
+{
+  "format": "chunk-1",
+  "requests": [
+    "get the login code they just emailed me",
+    "wait until the email with the security code arrives",
+    "has the confirmation email come yet? open its link",
+    "any new email just now?",
+    "show the emails that came today",
+    "show my inbox, newest email first",
+    "list my last ten emails",
+    "how many unread emails are in my inbox",
+    "show the unread emails of my office account",
+    "open the top email and read it to me",
+    "read the next email",
+    "show the whole text of this email, not a summary",
+    "who else received this email, who is in copy",
+    "when did this email come in and who sent it",
+    "which links are in this email, and its headers",
+    "mark this email as unread again",
+    "star this email or take the star off",
+    "move this email into another folder",
+    "this email is not junk, put it back into the inbox",
+    "open the first email of the list",
+    "how many emails came in this week",
+    "which folders does my mailbox have",
+    "open my email",
+    "check my mail"
+  ]
+}
