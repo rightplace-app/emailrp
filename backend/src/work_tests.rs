@@ -143,6 +143,13 @@ fn an_attachment_is_named_and_its_text_is_read() {
     assert_eq!((out["text"].as_str(), out["path"].as_str()), (Some("이름,1\n"), Some("/tmp/x/items.csv")));
     let err = handler("readAttachment").unwrap()(&ctx, json!({ "messageId": 100 })).unwrap_err();
     assert!(err.message.contains("Invoice.pdf (partSpec 2), items.csv (partSpec 3)"), "{}", err.message);
+    assert!(!err.message.contains("logo.png"), "{}", err.message);
+    // A small picture inside the text is read when its part is named.
+    assert_eq!(call(&ctx, "readAttachment", json!({ "messageId": 100, "partSpec": "1.2" }))["filename"], "logo.png");
+    assert_eq!(refused(&ctx, "readAttachment", json!({ "messageId": 100, "partSpec": "9" })), "EMAIL_ATTACHMENT_NOT_FOUND");
+    let (ctx, _) = applet("INSERT INTO message_mime_part VALUES (9, 110, '2', 'sign.png', 'image/png', 'c', 90, 1, 'inline', NULL);");
+    let err = handler("readAttachment").unwrap()(&ctx, json!({ "messageId": 110 })).unwrap_err();
+    assert!(err.message.contains("only small pictures inside its text") && err.message.contains("sign.png (partSpec 2)"), "{}", err.message);
     assert_eq!(refused(&ctx, "readAttachment", json!({ "messageId": 110 })), "EMAIL_ATTACHMENT_NOT_FOUND");
 }
 
@@ -343,6 +350,25 @@ fn a_search_is_repeated_when_the_mail_store_was_busy() {
     assert_eq!(*asked.borrow(), 2);
     assert!(invoke(&ctx, "email_server_search", json!({ "query": "bad" })).is_err());
     assert_eq!(*asked.borrow(), 3);
+}
+
+#[test]
+fn a_read_that_core_stopped_is_asked_once_more() {
+    let asked = Rc::new(RefCell::new(0));
+    let count = asked.clone();
+    set_op_handler(move |_, p| {
+        *count.borrow_mut() += 1;
+        match (*count.borrow(), p["sql"].as_str()) {
+            (1, _) | (_, Some("slow")) => Err(("failed".into(), "Database error: interrupted".into())),
+            _ => Ok(json!({ "rows": [] })),
+        }
+    });
+    let ctx = Ctx { applet_id: APPLET_ID.to_owned(), resource_id: None };
+    assert!(invoke(&ctx, "email_db_query", json!({ "sql": "SELECT 1", "params": [] })).is_ok());
+    assert_eq!(*asked.borrow(), 2);
+    let busy = invoke(&ctx, "email_db_query", json!({ "sql": "slow", "params": [] })).unwrap_err();
+    assert_eq!(busy.code.as_deref(), Some("EMAIL_COMPUTER_BUSY"));
+    assert_eq!(*asked.borrow(), 4);
 }
 
 #[test]

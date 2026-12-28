@@ -17,21 +17,23 @@ The names in them are invented. When a tool or a skill changes, go through the o
 | [I. Short, misspelt and follow-up requests](requests/I.md) | 62 | 48 | 58 |
 | **All** | **1,104** | **807 (73%)** | **1,047 (95%)** |
 
-## What was run (2026-12-28, RightPlace Core Internal of `55bfce4878`, two Gmail accounts)
+## What was run (2026-12-28, RightPlace Core Internal, two Gmail accounts)
 
 | Mark | Requests | Meaning |
 |---|---|---|
-| ✅ | 648 | Every call of the way was run for this request (the first ones by hand) and its answer checked: only mail that fits, newest first, within the size limit. Changing many mails (`T`) was only looked at, not done |
+| ✅ | 725 | Every call of the way was run for this request (the first ones by hand) and its answer checked: only mail that fits, newest first, within the size limit. Changing many mails (`T`) was only looked at, not done |
 | 📝 | 164 | A way that writes, sends, moves or sets something: the same kind of call was run on marked test mails and drafts, not with this request's own words |
-| 🟡 | 138 | The mail calls were run; the step with another Applet, the browser, files or a schedule was not |
-| ⏳ | 107 | Needs a RightPlace desktop build after that of 2026-12-28: attachments are stored as base64 text until then, archiving on Gmail leaves the mail in the inbox, and `getTimeseries` fails for an account that has a mail with a broken date |
+| 🟡 | 168 | The mail calls were run; the step with another Applet, the browser, files or a schedule was not |
 | ⛔ | 42 | Not possible with mail; the skill says so and what to do in its place |
 | ⬜ | 5 | Not run |
 
-`·` behind a mark (52 requests): the call answered, but these two accounts have no such mail.
+`·` behind a mark (67 requests): the call answered, but these two accounts have no such mail.
+
+107 of them (attachments, archiving on Gmail, statistics) had to wait for the desktop build installed on 2026-12-28 13:25, and
+were run on it. In an older RightPlace a downloaded attachment may be base64 text, and an archived mail stays in Gmail's inbox.
 
 Not covered: whether an AI, given only the sentence, really takes this way; other mail servers than Gmail; deleting for good.
-Searches of new requests ran with `server: "never"` unless the way says `srv=always`; the ones that go on to the mail server take 2 to 7 seconds.
+Searches of new requests ran with `server: "never"` unless the way says `srv=always`; the ones that go on to the mail server take 1 to 5 seconds, on a computer short of memory up to 30.
 
 ## Reading a table
 
@@ -68,4 +70,6 @@ After a change to a skill, end Dev mode and start it again before `find`: a rebu
 | `readMessages` with links of three newsletters went over it too | The last links are left out and counted in `linksLeftOut` |
 | "Empty my inbox" was refused, and the skill did not say how to go on | `mail-cleanup` says it |
 | 30 things mail cannot do (take back, read receipt, encrypt, folders, headers, ...) stood in no skill | They do now, with what to offer in their place |
-| `getTimeseries` failed for one account because of one broken date | Fixed in RightPlace (`40dd5a3cb4`), needs the next desktop build |
+| `getTimeseries` failed for one account because of one broken date | Fixed in RightPlace (`40dd5a3cb4`), in the build of 2026-12-28 13:25 |
+| A read of all mail takes 0.2 s, but on a computer short of memory more than the 5 s Core allows, and the agent got `interrupted` | It is asked once more; then `EMAIL_COMPUTER_BUSY` says what to do |
+| A mail whose only files are small pictures inside its text answered "no attachment" | The pictures are named, and one is read by its `partSpec` |

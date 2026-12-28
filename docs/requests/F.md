@@ -4,16 +4,16 @@ How to read this table: [requests.md](../requests.md). 118 requests.
 
 | | Request | Skill | Way | Found | Run |
 |---|---|---|---|---|---|
-| F1 | clean up my inbox | `mail-cleanup` | listSenders, tidyMail | 1 | ⏳ |
-| F2 | 뉴스레터 전부 보관해줘 (archive all newsletters) | `mail-cleanup` | listSenders, tidyMail senders | 1 | ⏳ |
+| F1 | clean up my inbox | `mail-cleanup` | listSenders, tidyMail | 1 | ✅ |
+| F2 | 뉴스레터 전부 보관해줘 (archive all newsletters) | `mail-cleanup` | listSenders, tidyMail senders | 1 | ✅ |
 | F3 | unsubscribe me from these newsletters | `mail-cleanup` | readMessages unsubscribe, browser | 1 | 🟡 |
 | F4 | 구독 해지 링크 찾아줘 (find the unsubscribe links) | `mail-cleanup` | listSenders, readMessages | 1 | ✅ |
-| F5 | 한 달 지난 알림 메일 다 치워줘 (remove notification emails older than a month) | `mail-cleanup` | tidyMail olderThanDays | 1 | ⏳ |
+| F5 | 한 달 지난 알림 메일 다 치워줘 (remove notification emails older than a month) | `mail-cleanup` | tidyMail olderThanDays | 1 | ✅ |
 | F6 | 전부 읽음으로 바꿔줘 (mark all emails as read) | `mail-cleanup` | tidyMail markRead | 1 | ✅ |
 | F7 | 이 회사에서 온 메일 전부 휴지통에 버려 (move all emails from this company to the trash) | `mail-cleanup` | tidyMail trash from | 1 | ✅ |
 | F8 | 프로젝트 메일에 태그 붙여줘 (tag the project emails) | `mail-cleanup` | tidyMail tag | 1 | ✅ |
 | F9 | 방금 보관한 거 되돌려줘 (undo the archiving of the emails I just archived) | `mail-cleanup` | move | 1 | ✅ |
-| F10 | 별표 한 건 빼고 정리해줘 (clean up my emails except the starred ones) | `mail-cleanup` | tidyMail, starred stays | 1 | ⏳ |
+| F10 | 별표 한 건 빼고 정리해줘 (clean up my emails except the starred ones) | `mail-cleanup` | tidyMail, starred stays | 1 | ✅ |
 | F11 | 누가 내 받은편지함을 제일 많이 채우고 있어? (who fills up my inbox the most) | `mail-cleanup` | listSenders | 1 | ✅ |
 | F12 | 앞으로 이 사람 메일은 자동으로 보관해줘 (always archive emails from this sender automatically) | `mail-cleanup` | not possible: the provider's own rules | 1 | ⛔ |
 | F13 | 이 태그 없애줘 (delete this email tag) | `mail-cleanup` | listTags, deleteTag | 1 | ✅ |

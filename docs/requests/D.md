@@ -11,7 +11,7 @@ How to read this table: [requests.md](../requests.md). 179 requests.
 | D5 | 초안 좀 더 짧게 고쳐줘 (make the email draft shorter) | `compose-email` | prepareDraft draftId | 1 | ✅ |
 | D6 | 평소 내 말투로 써줘 (write the email in my usual tone) | `compose-email` | findMail to sent, readMessages, prepareDraft | 1 | 🟡 |
 | D7 | 보고서 파일 붙여서 메일 보내줘 (send an email with the report file attached) | `compose-email` | prepareDraft files | 3 | ✅ |
-| D8 | 지난번 메일에 있던 계약서 붙여서 새 메일 써줘 (write a new email with the contract from an earlier email attached) | `compose-email` | prepareDraft attachments | 1 | ⏳ |
+| D8 | 지난번 메일에 있던 계약서 붙여서 새 메일 써줘 (write a new email with the contract from an earlier email attached) | `compose-email` | prepareDraft attachments | 1 | ✅ |
 | D9 | send it | `send-via-smtp` | sendDraft | 1 | ✅ |
 | D10 | 그래 보내 (yes, send the email) | `send-via-smtp` | sendDraft | 1 | ✅ |
 | D11 | 숨은 참조로 회계팀 넣어서 보내줘 (send the email with accounting in bcc) | `compose-email` | prepareDraft bcc | 3 | ✅ |

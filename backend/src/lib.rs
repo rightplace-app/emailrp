@@ -174,6 +174,23 @@ email_methods! {
 /// arguments are the command's own, unchanged.
 pub(crate) fn invoke(ctx: &Ctx, cmd: &str, args: Value) -> R {
     let verb = mail_verb(cmd).ok_or_else(|| MethodError::new(format!("{cmd} has no mail operation")))?;
+    if verb == "dbQuery" {
+        // Core stops a read after five seconds. A large mailbox takes 0.2 s,
+        // but longer than that on a computer that is short of memory.
+        let ask = || -> R { ctx.op("mail.dbQuery", args.clone()).map_err(Into::into) };
+        let stopped = |answer: &R| matches!(answer, Err(e) if e.message.contains("interrupted"));
+        let mut answer = ask();
+        if stopped(&answer) {
+            answer = ask();
+        }
+        if stopped(&answer) {
+            return Err(MethodError::coded(
+                "EMAIL_COMPUTER_BUSY",
+                "The computer is too busy to look through all mail in time. Nothing is wrong with the mail: ask again, for one `accountId` or a shorter time (`after`).",
+            ));
+        }
+        return answer;
+    }
     if verb != "serverSearch" {
         return Ok(ctx.op(&format!("mail.{verb}"), args)?);
     }

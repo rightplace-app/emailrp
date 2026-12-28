@@ -192,9 +192,18 @@ m.to_addresses, m.cc_addresses, m.date, m.has_attachments, {} AS is_seen FROM me
 /// The attachments of a message. An image inside the text is one when it is
 /// large: phones put photos there; a logo or a line is small.
 pub(crate) fn attachment_parts(ctx: &Ctx, message_id: &Value) -> Result<Vec<Value>, MethodError> {
+    Ok(all_parts(ctx, message_id)?.into_iter().filter(is_attachment).collect())
+}
+
+/// The files of a message, with the small pictures inside its text.
+fn all_parts(ctx: &Ctx, message_id: &Value) -> Result<Vec<Value>, MethodError> {
     let rows = db::query(ctx, SQL_LIST_ATTACHMENT_PARTS, vec![message_id.clone()])?;
-    let photo = |p: &Value| text(p, "mimeType").to_lowercase().starts_with("image/") && p["size"].as_i64().unwrap_or(0) >= PHOTO_BYTES;
-    Ok(rows.iter().map(db::map_mime_attachment_part).filter(|p| p["isInline"] != json!(true) || photo(p)).collect())
+    Ok(rows.iter().map(db::map_mime_attachment_part).collect())
+}
+
+fn is_attachment(p: &Value) -> bool {
+    let photo = || text(p, "mimeType").to_lowercase().starts_with("image/") && p["size"].as_i64().unwrap_or(0) >= PHOTO_BYTES;
+    p["isInline"] != json!(true) || photo()
 }
 
 pub fn read_messages(ctx: &Ctx, params: Value) -> R {
@@ -311,16 +320,21 @@ fn read_within(ctx: &Ctx, params: Value, room: usize) -> R {
 
 /// The one attachment the call means: by part, by name, or the only one.
 pub(crate) fn choose_attachment(ctx: &Ctx, message_id: &Value, part: &str, name: &str) -> R {
-    let mut parts = attachment_parts(ctx, message_id)?;
-    if parts.is_empty() {
+    let mut all = all_parts(ctx, message_id)?;
+    if !all.iter().any(is_attachment) && !all.iter().any(|p| text(p, "partSpec") == part) {
         // The parts of a message are known once its body was downloaded.
         invoke(ctx, "email_fetch_body", json!({ "messageId": message_id, "mailboxId": 0, "uid": 0 }))?;
-        parts = attachment_parts(ctx, message_id)?;
+        all = all_parts(ctx, message_id)?;
     }
+    // A small picture inside the text is meant only when its part is named.
+    if let Some(one) = all.iter().find(|p| !part.is_empty() && text(p, "partSpec") == part) {
+        return Ok(one.clone());
+    }
+    let (parts, pictures): (Vec<Value>, Vec<Value>) = all.into_iter().partition(is_attachment);
     let wanted = name.trim().to_lowercase();
     let named = |p: &Value| text(p, "filename").to_lowercase();
     let found: Vec<&Value> = if !part.is_empty() {
-        parts.iter().filter(|p| text(p, "partSpec") == part).collect()
+        Vec::new()
     } else if wanted.is_empty() {
         parts.iter().collect()
     } else {
@@ -330,9 +344,14 @@ pub(crate) fn choose_attachment(ctx: &Ctx, message_id: &Value, part: &str, name:
     if let [one] = found[..] {
         return Ok(one.clone());
     }
-    let list: Vec<String> = parts.iter().map(|p| format!("{} (partSpec {})", p["filename"].as_str().unwrap_or("unnamed"), text(p, "partSpec"))).collect();
+    let names = |parts: &[Value]| {
+        let each = |p: &Value| format!("{} (partSpec {})", p["filename"].as_str().unwrap_or("unnamed"), text(p, "partSpec"));
+        parts.iter().take(20).map(each).collect::<Vec<_>>()
+    };
+    let list = names(&parts);
     let message = match (parts.is_empty(), found.is_empty()) {
-        (true, _) => "This message has no attachment.".to_owned(),
+        (true, _) if pictures.is_empty() => "This message has no attachment.".to_owned(),
+        (true, _) => format!("This message has no attachment, only small pictures inside its text; one is read by its `partSpec`: {}.", names(&pictures).join(", ")),
         (_, true) => format!("No such attachment; this message has: {}.", list.join(", ")),
         _ => format!("Name one attachment (`name` or `partSpec`); this message has: {}.", list.join(", ")),
     };

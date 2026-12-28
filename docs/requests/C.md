@@ -71,9 +71,9 @@ How to read this table: [requests.md](../requests.md). 117 requests.
 | C65 | 오늘 내가 보낸 메일 정리해줘 (sum up the emails I sent today) | `mail-digest` | `F box=sent after=-1d r=10` | 1 | ✅· |
 | C66 | 일일 업무 보고에 쓸 메일 요약 (an email summary for my daily report) | `mail-digest` | `F after=-1d n=30 r=10` | 1 | ✅ |
 | C67 | 주간 보고용으로 이번 주 고객 메일 정리 (this week's customer emails for the weekly report) | `mail-digest`, `mail-to-work` | `F box=inbox after=-7d n=50 r=10` | 1 | ✅ |
-| C68 | 메일이 평소보다 많이 왔어? (did I get more email than usual) | `mail-digest`, `mail-cleanup` | `TS` | 3 | ⏳ |
-| C69 | 하루에 메일 몇 통 받아 평균? (how many emails a day do I get on average) | `mail-digest`, `mail-cleanup` | `TS` | 1 | ⏳ |
-| C70 | 무슨 요일에 메일이 많이 와? (on which weekday do I get the most email) | `mail-digest`, `mail-to-work` | `TS` | 1 | ⏳ |
+| C68 | 메일이 평소보다 많이 왔어? (did I get more email than usual) | `mail-digest`, `mail-cleanup` | `TS` | 3 | ✅ |
+| C69 | 하루에 메일 몇 통 받아 평균? (how many emails a day do I get on average) | `mail-digest`, `mail-cleanup` | `TS` | 1 | ✅ |
+| C70 | 무슨 요일에 메일이 많이 와? (on which weekday do I get the most email) | `mail-digest`, `mail-to-work` | `TS` | 1 | ✅ |
 | C71 | summarize this newsletter (summarize this newsletter email) | `mail-digest` | `F from=$news n=1 r=1` | 1 | ✅ |
 | C72 | 뉴스레터 온 것 중에 볼 만한 거 (which newsletter emails are worth reading) | `mail-digest` | `S cat=newsletter > F from=$news r=3` | 1 | ✅ |
 | C73 | 뉴스레터들 하나로 합쳐서 요약 (one summary of all my newsletter emails) | `mail-digest` | `S cat=newsletter > F from=$news r=5` | 1 | ✅ |
@@ -105,7 +105,7 @@ How to read this table: [requests.md](../requests.md). 117 requests.
 | C99 | 메일로 온 의견 찬성 반대로 나눠줘 (split the opinions I got by email into for and against) | `mail-digest`, `mail-to-work` | `F w=opinion n=20 r=10` | 1 | ✅ |
 | C100 | 이 메일 답장에 꼭 들어가야 할 내용 뭐야 (what must my answer to this email contain) | `mail-digest`, `compose-email` | `F box=inbox n=1 r=1` | 1 | ✅ |
 | C101 | 질문이 몇 개야 이 메일에? (how many questions are in this email) | `mail-digest` | `F from=$person n=1 r=1` | 1 | ✅ |
-| C102 | 이 메일 첨부까지 합쳐서 요약 (summarize this email together with its attachment) | `mail-digest`, `mail-attachments` | `F att n=1 r=1 > A` | 1 | ⏳ |
+| C102 | 이 메일 첨부까지 합쳐서 요약 (summarize this email together with its attachment) | `mail-digest`, `mail-attachments` | `F att n=1 r=1 > A` | 1 | ✅ |
 | C103 | 상대방이 내 질문에 다 답했어? (did they answer all the questions of my email) | `mail-digest` | `F from=$person n=1 > RT` | 1 | ✅ |
 | C104 | 지난번에 이 문제 어떻게 해결했지? 메일에 있을 거야 (how did we solve this problem last time, it is in my email) | `mail-digest`, `find-email` | `F w=solved r=5` | 2 | ✅ |
 | C105 | 협상 어디까지 왔어? (how far has the negotiation in the emails come) | `mail-digest` | `F w=offer n=5 > RT` | 1 | ✅ |

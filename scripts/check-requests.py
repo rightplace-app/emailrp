@@ -7,6 +7,7 @@
 Only looks: `tidyMail` is called without `apply`, and writing, sending, moving and
 deleting are never called. Prints request numbers, counts and error codes, never mail.
 Results go to stdout as JSON lines; `--write` puts them into the tables.
+`--mark=X` runs only the requests that carry this mark.
 RPRP names the rprp to use.
 """
 import datetime as dt, json, os, pathlib, re, shlex, subprocess, sys, time
@@ -200,6 +201,21 @@ class Mail:
                 matched += d["matched"]
                 if d["applied"]: wrong.append("CHANGED MAIL")
             return ids, matched, wrong
+        if verb == "A":  # the files of the first mails: there, and what they say they are
+            count = 0
+            for i in ids[:3]:
+                parts = self.call("listAttachmentParts", {"messageId": i[0]})
+                parts = parts if isinstance(parts, list) else parts.get("parts", [])
+                for part in parts[:2]:
+                    f = self.call("readAttachment", {"messageId": i[0], "partSpec": part["partSpec"], "maxChars": 200})
+                    head = pathlib.Path(f["path"]).read_bytes()[:512]
+                    kind = (f["mimeType"] or "").lower() + " " + (f["filename"] or "").lower()
+                    for name, start in (("pdf", b"%PDF"), ("jpeg", b"\xff\xd8"), ("png", b"\x89PNG"), ("sheet", b"PK"), (".docx", b"PK"), (".zip", b"PK")):
+                        if name in kind and not head.lstrip().startswith(start): wrong.append(f"a file that is no {name}")
+                    if not head: wrong.append("an empty file")
+                    if "=?" in (f["filename"] or ""): wrong.append("a name not decoded")
+                    count += 1
+            return ids, count, wrong
         if verb == "PARTS":
             return ids, len(self.call("listAttachmentParts", {"messageId": ids[0][0]})), wrong
         if verb == "SV":
@@ -226,10 +242,10 @@ class Mail:
         start = time.time()
         for part in way.split(" > "):
             words = shlex.split(part)
-            needs = words[0] in ("R", "RT", "PARTS") or "ids" in words
+            needs = words[0] in ("R", "RT", "PARTS", "A") or "ids" in words
             if needs and not ids:  # nothing like it in these accounts: the newest mail stands in
                 empty = True
-                ids = self.step(["F", "box=inbox", "n=3"] + (["att"] if words[0] == "PARTS" else []), [])[0]
+                ids = self.step(["F", "box=inbox", "n=3"] + (["att"] if words[0] in ("PARTS", "A") else []), [])[0]
             try:
                 got = self.step(words, ids)
             except (RuntimeError, KeyError, TypeError, IndexError, subprocess.TimeoutExpired) as e:
@@ -246,7 +262,8 @@ class Mail:
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "--write"]
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    marks = [a[7:] for a in sys.argv if a.startswith("--mark=")]
     save = "--write" in sys.argv
     if not args or args[0] not in ("find", "run"):
         sys.exit(__doc__)
@@ -260,7 +277,7 @@ def main():
         print(f"{n} requests: first {sum(g['place'] == 1 for g in got)}, first three {sum(0 < g['place'] <= 3 for g in got)}, a mail skill first {sum(g['mail'] == 1 for g in got)}", file=sys.stderr)
         return
     mail = Mail(args[1])
-    todo = [r for r in rows(args[2:]) if r["way"].startswith("`")]
+    todo = [r for r in rows(args[2:]) if r["way"].startswith("`") and (not marks or r["run"] in marks)]
     with ThreadPoolExecutor(2) as pool:
         got = []
         for g in pool.map(mail.way, todo):
