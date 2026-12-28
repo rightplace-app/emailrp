@@ -2,9 +2,27 @@
 
 List threads or messages, fetch a message body, check sync freshness, or force a sync — read-mostly inspection of a mailbox. Each Email Applet (an `email` Resource) holds one or more email accounts.
 
-**Name the Email Applet in every call:** pass its `resourceId` (find it with `rightplace_list_resources` or `rprp resource ls`, type `email`). The methods that list and read mail refuse a call without one, and reach only that Applet's accounts: an id from another account is refused with `EMAIL_NOT_IN_ACCOUNT`. With one account, `accountId` can be left out; with several, name it, or name a mailbox, message or thread, which tells the account (`EMAIL_ACCOUNT_REQUIRED` otherwise). The examples below leave `resourceId` out for brevity.
+## The mail or code that just arrived: one call
 
-## Resolve ids
+```sh
+rprp call @rightplace/email.findNewMail --resource <resourceId> --args '{"from":"runpod"}'
+```
+
+It asks the mail server, so the mail is found before the app has synced it. It searches every account of the Applet and needs no account or mailbox id.
+
+- Say what you know: `from` (part of the name or address), `subject`, `text`; nothing at all gives the newest mail. `withinHours` is 24 unless given.
+- **Read the answer:** `newestBody.text` is the text of the newest match, `messages` are the matches, newest first (`subject`, `fromAddress`, `arrivedAt`). A code is often in the subject. Compare `arrivedAt` with the time the user asked for the code: an older mail holds an older code.
+- **`messages` is empty:** the mail is not there yet. Wait 15 seconds and call again, a few times. Still nothing: use fewer words, then look in Spam (a Gmail search does not cover it): `syncMailbox` `{ mailbox: "spam", accountId }`, wait about 30 seconds (its `lastSyncedAt` in `syncStatus` is then later than your call), `listMessages` `{ mailbox: "spam", accountId }`.
+- **`searched[].error`:** that account could not be asked. Say so; do not report "no mail" for it.
+- Nothing is marked as read. Tell the user only what they asked for, such as the code and who sent it when.
+
+## Which Applet, account and mailbox
+
+**Name the Email Applet in every call:** pass its `resourceId` (find it with `rightplace_list_resources` or `rprp resource ls`, type `email`). The methods that list and read mail refuse a call without one, and reach only that Applet's accounts: an id from another account is refused with `EMAIL_NOT_IN_ACCOUNT`. With one account, `accountId` can be left out; with several, name it, or name a mailbox, message or thread, which tells the account (`EMAIL_ACCOUNT_REQUIRED` otherwise; the message lists the accounts with their ids). The examples below leave `resourceId` out for brevity.
+
+**The inbox needs no id.** `list`, `listMessages`, `listTable`, `searchServer` and `syncMailbox` take `mailbox`, a role (`inbox`, `sent`, `drafts`, `spam`, `trash`, `archive`, `all`) or a name, in place of `mailboxId`; with neither they use the inbox: `list` `{ accountId: 5 }`.
+
+## Resolve ids (only when you need one)
 
 1. **Account** — `@rightplace/email.listAccounts` with `{ resourceId }` → the Applet's accounts connected on this device, each `{ id, email, displayName, provider, authMethod, isActive }`.
 2. **Mailboxes** — `@rightplace/email.listMailboxes` with `{ resourceId, accountId? }` → `{ id, role, name, unseenCount, totalMessages }`. The `id` is the **mailboxId**; `role:"inbox"` is the primary inbox.
@@ -13,18 +31,20 @@ List threads or messages, fetch a message body, check sync freshness, or force a
 
 The app already syncs in the background even when unfocused (IMAP IDLE on the inbox + a scheduler every ~2 min when the email view is open, ~15 min otherwise). Before trusting a listing, check how stale it is:
 
-- **`@rightplace/email.syncStatus`** (no params) → `{ pending, running, completed, total, runningMailbox, lastSyncedAt, mailboxes: [{ id, role, name, unseenCount, totalMessages, updatedAt }] }`.
-  - `lastSyncedAt` = newest completed sync time. `mailboxes[].updatedAt` = per-folder freshness.
+- **`@rightplace/email.syncStatus`** (`{ accountId? }`) → `{ pending, running, completed, total, runningMailbox, lastSyncedAt, mailboxes: [{ id, role, name, unseenCount, totalMessages, updatedAt, lastSyncedAt }] }`.
+  - `lastSyncedAt` = newest completed sync time. `mailboxes[].lastSyncedAt` = per-folder freshness.
 
 ## Force a sync (pull latest now)
 
-- **`@rightplace/email.syncMailbox`** with `{ mailboxId, jobType? }` — enqueues an immediate sync of ONE mailbox (e.g. the inbox) instead of waiting for the scheduler. `jobType` defaults to `incremental` (other values: `initial_recent`, `backfill`, `flags`, `body_fetch`). Returns `null`; poll `syncStatus` for completion (`running`/`pending` → 0).
-- **`@rightplace/email.sync`** (no params) — syncs ALL syncable mailboxes of the account (inbox/sent/drafts/trash/archive), inbox first.
+For one mail the user waits for, do not sync and look again: `findNewMail` (top of this page) asks the server and answers in one call. Sync to bring the whole list up to date.
+
+- **`@rightplace/email.syncMailbox`** with `{ mailboxId?, mailbox?, accountId?, jobType? }` — enqueues an immediate sync of ONE mailbox (e.g. the inbox) instead of waiting for the scheduler. `jobType` defaults to `incremental` (other values: `initial_recent`, `backfill`, `flags`). Returns `null` at once, before the sync has run; it is done when that mailbox's `lastSyncedAt` in `syncStatus` is later than your call.
+- **`@rightplace/email.sync`** (`{ accountId? }`) — syncs ALL syncable mailboxes of the account (inbox/sent/drafts/trash/archive), inbox first.
 
 ## List
 
-- **Threads:** `@rightplace/email.list` with `{ mailboxId, category?, limit?, cursor? }` → `{ threads, nextCursor }`: thread summaries (subject / latest sender / date / unread / count), most recent first. For the next page pass the returned `nextCursor` as `cursor` (there is no `offset`). `category` is `person` | `notification` | `newsletter`. No `threadId`/`unreadOnly` param: for unread mail use `searchAdvanced` with `{ filter: { mailboxId, isUnread: true } }`.
-- **Messages (flat):** `@rightplace/email.listMessages` with `{ mailboxId, limit?, offset?, threadId? }` → individual message rows (subject, from, date, `isSeen`, `hasAttachments`), newest first. Pass `threadId` to walk one thread chronologically.
+- **Threads:** `@rightplace/email.list` with `{ mailboxId? or mailbox?, category?, limit?, cursor? }` → `{ threads, nextCursor }`: thread summaries (subject / latest sender / date / unread / count), most recent first. For the next page pass the returned `nextCursor` as `cursor` (there is no `offset`). `category` is `person` | `notification` | `newsletter`. No `threadId`/`unreadOnly` param: for unread mail use `searchAdvanced` with `{ filter: { mailboxId, isUnread: true } }`.
+- **Messages (flat):** `@rightplace/email.listMessages` with `{ mailboxId? or mailbox?, limit?, offset?, threadId? }` → individual message rows (subject, from, date, `isSeen`, `hasAttachments`), newest first. A mail whose own date is impossible (year 2611) is listed where it arrived. Pass `threadId` to walk one thread chronologically.
 
 Don't dump bodies in a listing — surface metadata only.
 
@@ -50,5 +70,5 @@ Don't dump bodies in a listing — surface metadata only.
 ## Constraints
 
 - IMAP/SMTP credentials never appear in any response; they live in the host vault.
-- Read-only and safe to call freely: the listing, fetch and search methods (`fetchBody` and `searchServer` only download into the local cache). Change mail and need the user's intent: `setFlags`, `archiveMessages`, `move`, tags, drafts, `deleteMessages` (confirm first), `send` (confirm first).
-- Listings read the **local cache** — if `syncStatus.lastSyncedAt` is old or the user expects brand-new mail, call `syncMailbox` first, poll `syncStatus`, then re-list.
+- Read-only and safe to call freely: the listing, fetch and search methods (`fetchBody`, `searchServer` and `findNewMail` only download into the local cache). Change mail and need the user's intent: `setFlags`, `archiveMessages`, `move`, tags, drafts, `deleteMessages` (confirm first), `send` (confirm first).
+- Listings read the **local cache** — for mail that has just arrived use `findNewMail`; if `syncStatus.lastSyncedAt` is old, call `syncMailbox` first, poll `syncStatus`, then re-list.

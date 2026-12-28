@@ -14,6 +14,7 @@
 //! manifest schemas the codegen wrote from the same Zod objects.
 
 mod accounts;
+mod arrived;
 mod db;
 mod js;
 mod schema;
@@ -104,6 +105,7 @@ email_methods! {
     listTags => list_tags,
     search => search_body,
     searchServer => search_server,
+    findNewMail => arrived::find_new_mail,
     getAttachments => get_attachments,
     listAttachmentParts => list_attachment_parts,
     saveDraft => save_draft,
@@ -336,13 +338,16 @@ fn list_body(ctx: &Ctx, params: Value) -> R {
         args.extend([cursor["latestDate"].clone(), cursor["latestDate"].clone(), cursor["threadId"].clone()]);
     }
     args.push(js_number(limit + 1.0));
-    let rows = db::query(ctx, sql, args)?;
+    let rows = db::query(ctx, &sql, args)?;
     let has_more = rows.len() as f64 > limit;
     let take = if limit < 0.0 { 0 } else { (limit as usize).min(rows.len()) };
     let threads: Vec<Value> = rows[..take].iter().map(db::map_thread_summary).collect();
     let next_cursor = match threads.last() {
         Some(last) if has_more => {
-            let payload = json!({ "version": 1, "mailboxId": mailbox_id, "category": category, "latestDate": last["latestDate"], "threadId": last["id"] });
+            // The key the rows are ordered by; it differs from the shown date
+            // only for an impossible one (arrived.rs).
+            let key = rows[take - 1].get("sort_date").filter(|k| k.is_string()).unwrap_or(&last["latestDate"]);
+            let payload = json!({ "version": 1, "mailboxId": mailbox_id, "category": category, "latestDate": key, "threadId": last["id"] });
             json!(base64url_encode(serde_json::to_string(&payload)?.as_bytes()))
         }
         _ => Value::Null,
@@ -360,7 +365,7 @@ fn list_messages(ctx: &Ctx, params: Value) -> R {
     let rows = if !field(&params, "threadId").is_null() {
         db::query(ctx, SQL_LIST_MESSAGES_BY_THREAD, vec![field(&params, "threadId"), limit, offset])?
     } else {
-        db::query(ctx, SQL_LIST_MESSAGES_BY_MAILBOX, vec![field(&params, "mailboxId"), limit, offset])?
+        db::query(ctx, &arrived::sql_list_messages(), vec![field(&params, "mailboxId"), limit, offset])?
     };
     Ok(rows_mapped(rows, db::map_message))
 }
@@ -691,3 +696,6 @@ mod table_tests;
 
 #[cfg(test)]
 mod accounts_tests;
+
+#[cfg(test)]
+mod arrived_tests;

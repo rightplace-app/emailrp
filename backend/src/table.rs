@@ -531,7 +531,7 @@ fn builtin_filter(c: &mut Conditions, account_id: i64, column: &str, value: &str
 
 fn builtin_sort(column: &str) -> Option<&'static str> {
     Some(match column {
-        "date" => "COALESCE(tm.latest_date, '')",
+        "date" => DATE,
         "from" => "COALESCE(NULLIF(tm.from_name, ''), tm.from_address, '') COLLATE NOCASE",
         "subject" => "COALESCE(tm.subject, '') COLLATE NOCASE",
         "messages" => "tm.msg_count",
@@ -557,7 +557,9 @@ fn custom_order(ctx: &Ctx, column: &Value, account: &str, account_id: i64, desce
     Ok(values.into_iter().map(|(id, _)| id).collect())
 }
 
-const TIE: &str = "COALESCE(tm.latest_date, '') DESC, tm.thread_id DESC";
+/// Replaced by `arrived::thread_date` when the page's SQL is written.
+const DATE: &str = "{date}";
+const TIE: &str = "{date} DESC, tm.thread_id DESC";
 /// The latest message of a thread in the mailbox; the CROSS JOIN order starts
 /// from the thread's messages (see `sql.rs`).
 const LATEST: &str = "FROM message m1 CROSS JOIN message_mailbox mm1 ON mm1.message_id = m1.id WHERE m1.thread_id = tm.thread_id AND mm1.mailbox_id = tm.mailbox_id ORDER BY m1.date DESC LIMIT 1";
@@ -630,6 +632,8 @@ pub fn list_table(ctx: &Ctx, params: Value) -> R {
     } else {
         (String::new(), "", TIE.to_owned())
     };
+
+    let order = order.replace(DATE, &crate::arrived::thread_date());
 
     let limit = params["limit"].as_i64().unwrap_or(DEFAULT_LIMIT);
     let offset = params["offset"].as_i64().unwrap_or(0);

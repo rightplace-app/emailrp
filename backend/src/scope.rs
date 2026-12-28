@@ -34,6 +34,13 @@ const SETUP: &[&str] = &["addAccount", "connectGoogle"];
 /// the page's cleanup of such accounts).
 const CLEANUP: &[&str] = &["removeAccount", "stopSync"];
 
+/// Verbs that work on every account of the Applet when none is named.
+const EVERY_ACCOUNT: &[&str] = &["findNewMail"];
+
+/// Verbs that work on one mailbox: `mailboxId`, or `mailbox` (a role or a
+/// name), or the inbox when neither is given.
+const ONE_MAILBOX: &[&str] = &["list", "listMessages", "listTable", "searchServer", "syncMailbox"];
+
 /// `(params key, table)` of ids that must belong to the account, looked up in
 /// `params` and in `params.input`.
 const OWNED_IDS: &[(&str, &str)] = &[
@@ -57,6 +64,7 @@ const NESTED: &[&str] = &["input", "filter"];
 pub const NOT_CONNECTED: &str = "EMAIL_NOT_CONNECTED";
 pub const ACCOUNT_REQUIRED: &str = "EMAIL_ACCOUNT_REQUIRED";
 pub const NOT_IN_ACCOUNT: &str = "EMAIL_NOT_IN_ACCOUNT";
+pub const MAILBOX_NOT_FOUND: &str = "EMAIL_MAILBOX_NOT_FOUND";
 
 fn resource_bound(ctx: &Ctx) -> bool {
     ctx.resource_id.as_deref().is_some_and(|id| !id.is_empty())
@@ -141,12 +149,20 @@ pub fn scope(ctx: &Ctx, verb: &str, params: Value) -> Result<Value, MethodError>
     };
     let mut params = params;
     let (top, input) = declares_account(verb);
+    let names_mailbox = names_mailbox(&params);
     match chosen {
         Some(account) => set_account(&mut params, top, input, account),
-        None if top || input => {
-            return Err(MethodError::coded(ACCOUNT_REQUIRED, "This Email Applet has several accounts; name the accountId."));
-        }
+        None if EVERY_ACCOUNT.contains(&verb) || (ONE_MAILBOX.contains(&verb) && names_mailbox) => {}
+        None if top || input => return Err(account_required(ctx, &accounts)?),
         None => {}
+    }
+    if ONE_MAILBOX.contains(&verb) {
+        if let (Some(account), false) = (chosen, names_mailbox) {
+            params["mailboxId"] = mailbox_of(ctx, account, params["mailbox"].as_str().unwrap_or("inbox"))?;
+        }
+        if let Some(object) = params.as_object_mut() {
+            object.remove("mailbox");
+        }
     }
     let owners: Vec<i64> = match chosen {
         Some(id) if accounts.contains(&id) => vec![id],
@@ -160,6 +176,33 @@ pub fn scope(ctx: &Ctx, verb: &str, params: Value) -> Result<Value, MethodError>
         }
     }
     Ok(params)
+}
+
+/// Does the call name its mailbox by id, or a thread in place of one?
+fn names_mailbox(params: &Value) -> bool {
+    ["mailboxId", "threadId"].iter().any(|key| !ids_at(params, key).is_empty())
+}
+
+/// The refusal that says which accounts there are, so the next call can name one.
+fn account_required(ctx: &Ctx, accounts: &[i64]) -> Result<MethodError, MethodError> {
+    let marks = vec!["?"; accounts.len()].join(",");
+    let rows = db::query(ctx, &format!("SELECT id, email FROM account WHERE id IN ({marks}) ORDER BY id"), accounts.iter().map(|a| json!(a)).collect())?;
+    let list: Vec<String> = rows.iter().filter_map(|r| Some(format!("{} ({})", r["id"].as_i64()?, r["email"].as_str()?))).collect();
+    Ok(MethodError::coded(ACCOUNT_REQUIRED, format!("This Email Applet has several accounts; name the accountId: {}.", list.join(", "))))
+}
+
+/// The id of the mailbox an account calls `wanted`: a role first, then a name.
+/// Of two mailboxes with one role, the one that holds more mail.
+fn mailbox_of(ctx: &Ctx, account: i64, wanted: &str) -> Result<Value, MethodError> {
+    let wanted = wanted.trim().to_lowercase();
+    let role = if wanted == "junk" { "spam" } else { wanted.as_str() };
+    let rows = db::query(ctx, "SELECT id, name, role FROM mailbox WHERE account_id = ? ORDER BY total_messages DESC, id", vec![json!(account)])?;
+    let is = |key: &str, value: &str| rows.iter().find(|r| r[key].as_str().is_some_and(|v| v.to_lowercase() == value));
+    if let Some(found) = is("role", role).or_else(|| is("name", &wanted)) {
+        return Ok(found["id"].clone());
+    }
+    let names: Vec<&str> = rows.iter().filter_map(|r| r["role"].as_str().or(r["name"].as_str())).take(30).collect();
+    Err(MethodError::coded(MAILBOX_NOT_FOUND, format!("Account {account} has no mailbox \"{wanted}\"; it has: {}.", names.join(", "))))
 }
 
 /// The `accountId` the caller gave, at `params` or in a nested object.
@@ -263,6 +306,9 @@ fn set_account(params: &mut Value, top: bool, nested: bool, account: i64) {
 fn require_account(verb: &str, params: Value) -> Result<Value, MethodError> {
     let (top, input) = declares_account(verb);
     let given = |v: Option<&Value>| v.is_some_and(|a| !a.is_null());
+    if matches!(verb, "list" | "listMessages" | "listTable") && names_mailbox(&params) {
+        return Ok(params);
+    }
     let missing = (top && !given(params.get("accountId")) && verb_requires_account(verb))
         || (input && !NESTED.iter().any(|key| given(params.get(*key).and_then(|i| i.get("accountId")))));
     if missing {

@@ -259,15 +259,18 @@ pub fn sql_tags_for_messages(n: usize) -> String {
     )
 }
 
-/// `sqlListThreadsKeyset(hasCategory, hasCursor)`.
-pub fn sql_list_threads_keyset(has_category: bool, has_cursor: bool) -> &'static str {
+/// `sqlListThreadsKeyset(hasCategory, hasCursor)`, ordered by arrival where the
+/// date is impossible (`arrived::thread_date`); the key comes as `sort_date`.
+pub fn sql_list_threads_keyset(has_category: bool, has_cursor: bool) -> String {
     use crate::sql::*;
-    match (has_category, has_cursor) {
+    let text = match (has_category, has_cursor) {
         (false, false) => SQL_THREADS_KEYSET_PLAIN,
         (true, false) => SQL_THREADS_KEYSET_CATEGORY,
         (false, true) => SQL_THREADS_KEYSET_CURSOR,
         (true, true) => SQL_THREADS_KEYSET_CATEGORY_CURSOR,
-    }
+    };
+    let key = crate::arrived::thread_date();
+    text.replace("COALESCE(tm.latest_date, '')", &key).replacen(" FROM thread_mailbox tm ", &format!(", {key} AS sort_date FROM thread_mailbox tm "), 1)
 }
 
 #[cfg(test)]

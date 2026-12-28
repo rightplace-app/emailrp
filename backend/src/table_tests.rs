@@ -42,6 +42,12 @@ INSERT INTO message_mailbox (message_id, mailbox_id) VALUES (100, 3), (110, 3), 
 INSERT INTO tag VALUES (5, 1, 'Client', NULL);
 INSERT INTO message_tag VALUES (100, 5);
 INSERT INTO message_fts(rowid, subject, from_name) VALUES (100, 'Invoice 100%', 'Acme'), (110, 'Lunch', 'bob'), (120, 'Weekly', NULL);
+ALTER TABLE mailbox ADD COLUMN name TEXT;
+ALTER TABLE mailbox ADD COLUMN role TEXT;
+ALTER TABLE mailbox ADD COLUMN total_messages INTEGER;
+ALTER TABLE message_mailbox ADD COLUMN uid INTEGER;
+UPDATE mailbox SET role = 'inbox', name = 'INBOX', total_messages = 4 WHERE id = 3;
+UPDATE message_mailbox SET uid = message_id;
 ";
 
 pub(crate) fn run(conn: &Connection, sql: &str, params: &Value) -> Result<Vec<Value>, String> {
@@ -82,8 +88,13 @@ fn applet() -> Ctx {
 }
 
 fn applet_of(addresses: Value) -> Ctx {
+    applet_with(addresses, "")
+}
+
+fn applet_with(addresses: Value, more: &str) -> Ctx {
     let mail = Connection::open_in_memory().unwrap();
     mail.execute_batch(MAIL).unwrap();
+    mail.execute_batch(more).unwrap();
     let own = Connection::open_in_memory().unwrap();
     let (mail, own) = (Rc::new(mail), Rc::new(own));
     set_op_handler(move |op, p| {
@@ -93,6 +104,7 @@ fn applet_of(addresses: Value) -> Ctx {
             "resource.getConfig" => Ok(json!({ "emailAddresses": addresses })),
             "resources.listByType" => Ok(json!([])),
             "mail.saveAttachment" | "mail.removeDraftAttachment" | "mail.syncMailbox" | "mail.fetchBody" | "mail.connProfiles" => Ok(p.clone()),
+            "mail.serverSearch" => Ok(json!([])),
             "mail.dbQuery" => run(&mail, sql, &p["params"]).map(|rows| json!({ "rows": rows })).map_err(fail),
             "resourceDb.migrate" => {
                 // A ledger by id, as Core keeps one: each migration runs once.
@@ -363,4 +375,50 @@ fn an_id_names_the_account_of_an_applet_with_several() {
 #[test]
 fn an_applet_without_an_account_lists_none() {
     assert_eq!(call(&applet_of(json!([])), "listAccounts", json!({})), json!([]));
+}
+
+/// A date no mail can have does not put it first: it stands where it arrived.
+#[test]
+fn an_impossible_date_is_listed_where_the_mail_arrived() {
+    let ctx = applet_with(json!(["me@example.com"]), "
+        INSERT INTO message (id, account_id, thread_id, date) VALUES (112, 1, 13, '2611-09-23T18:22:10+00:00'), (115, 1, 14, 'Thu, 28 Mar 2024 9:49:43 +0100'), (90, 1, 15, '24 Oct 20 03:39:47'), (91, 1, 16, NULL);
+        INSERT INTO message_mailbox (message_id, mailbox_id, uid) VALUES (112, 3, 112), (115, 3, 115), (90, 3, 90), (91, 3, 91);
+        INSERT INTO thread_mailbox (thread_id, mailbox_id, msg_count, latest_date) VALUES (13, 3, 1, '2611-09-23T18:22:10+00:00'), (14, 3, 1, 'Thu, 28 Mar 2024 9:49:43 +0100'), (15, 3, 1, '24 Oct 20 03:39:47'), (16, 3, 1, NULL);");
+    let id = |v: &Value| v["id"].as_i64().unwrap();
+    let all: Vec<i64> = call(&ctx, "listMessages", json!({})).as_array().unwrap().iter().map(id).collect();
+    assert_eq!(all, [120, 115, 112, 111, 110, 100, 91, 90]);
+    let paged: Vec<i64> = (0..8).flat_map(|n| call(&ctx, "listMessages", json!({ "mailbox": "INBOX", "limit": 1, "offset": n })).as_array().unwrap().iter().map(id).collect::<Vec<_>>()).collect();
+    assert_eq!(paged, all);
+
+    let threads = [12, 14, 13, 11, 10, 16, 15];
+    let (mut seen, mut cursor) = (Vec::new(), Value::Null);
+    loop {
+        let mut params = json!({ "limit": 1 });
+        if !cursor.is_null() {
+            params["cursor"] = cursor;
+        }
+        let page = call(&ctx, "list", params);
+        seen.extend(page["threads"].as_array().unwrap().iter().map(id));
+        cursor = page["nextCursor"].clone();
+        if cursor.is_null() {
+            break;
+        }
+    }
+    assert_eq!(seen, threads);
+    assert_eq!(ids(&ctx, json!([]), Value::Null), threads);
+}
+
+#[test]
+fn a_mailbox_is_named_by_role_or_is_the_inbox() {
+    let ctx = applet();
+    assert_eq!(call(&ctx, "listTable", json!({}))["total"], json!(3));
+    let err = handler("listMessages").unwrap()(&ctx, json!({ "mailbox": "spam" })).unwrap_err();
+    assert_eq!(err.code.as_deref(), Some(scope::MAILBOX_NOT_FOUND));
+    assert!(err.message.contains("inbox"), "{}", err.message);
+    // With several accounts a mailbox still tells the account; none is refused.
+    let two = applet_of(json!(["me@example.com", "work@example.org"]));
+    assert_eq!(call(&two, "listTable", json!({ "mailboxId": 3 }))["total"], json!(3));
+    refused(&two, "listTable", json!({ "mailboxId": 90 }));
+    let err = handler("list").unwrap()(&two, json!({})).unwrap_err();
+    assert_eq!(err.code.as_deref(), Some(scope::ACCOUNT_REQUIRED));
 }

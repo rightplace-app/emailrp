@@ -24,7 +24,7 @@
   "color": "#64748b",
   "category": "Core",
   "description": "One or more email accounts per Email Applet: threaded inbox, compose, reply, search. Gmail signs in with the user's own Google client; any IMAP/SMTP account connects with a password.",
-  "agent_instruction": "Compose, send, list, and inspect email for an Email Applet. Each Email Applet (an `email` Resource) holds one or more email accounts; call methods for that Resource and they work on its accounts only. List them with `listAccounts`; when the Applet holds one account, accountId parameters are filled from it, otherwise name the accountId (one of the Applet's accounts). List mailboxes, fetch a message body, send a message, and trigger a sync. Credentials (password / OAuth tokens) stay in the host vault and never reach the agent surface.",
+  "agent_instruction": "Compose, send, list, and inspect email for an Email Applet. Each Email Applet (an `email` Resource) holds one or more email accounts; call methods for that Resource and they work on its accounts only. List them with `listAccounts`; when the Applet holds one account, accountId parameters are filled from it, otherwise name the accountId (one of the Applet's accounts). For a mail or code that has just arrived call `findNewMail`: it asks the mail server and needs no ids. List mailboxes, fetch a message body, send a message, and trigger a sync. Credentials (password / OAuth tokens) stay in the host vault and never reach the agent surface.",
   "maturity": "stable",
   "systemApplet": false,
   "resourceTypes": [
@@ -319,9 +319,19 @@
       "paramsSchema": {
         "type": "object",
         "properties": {
+          "accountId": {
+            "type": "integer",
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
+          },
           "mailboxId": {
             "type": "integer",
             "minimum": 1
+          },
+          "mailbox": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The mailbox by role (inbox, sent, drafts, spam, trash, archive, all) or by name, in place of `mailboxId`. Neither given: the inbox."
           },
           "category": {
             "type": "string",
@@ -342,9 +352,6 @@
             "maxLength": 1024
           }
         },
-        "required": [
-          "mailboxId"
-        ],
         "additionalProperties": false
       },
       "returnsSchema": {
@@ -447,9 +454,19 @@
       "paramsSchema": {
         "type": "object",
         "properties": {
+          "accountId": {
+            "type": "integer",
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
+          },
           "mailboxId": {
             "type": "integer",
             "minimum": 1
+          },
+          "mailbox": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The mailbox by role (inbox, sent, drafts, spam, trash, archive, all) or by name, in place of `mailboxId`. Neither given: the inbox."
           },
           "search": {
             "type": "string"
@@ -504,9 +521,6 @@
             "minimum": 0
           }
         },
-        "required": [
-          "mailboxId"
-        ],
         "additionalProperties": false
       },
       "returnsSchema": {
@@ -1699,15 +1713,25 @@
       "category": "messages",
       "permission": "email:read",
       "defaultEnabled": true,
-      "description": "List individual messages (flat rows: subject, from, date, isSeen, hasAttachments) in a mailbox, newest first. Pass `threadId` to fetch one thread's messages chronologically. Reads the local cache — call syncMailbox first for freshness.",
+      "description": "List individual messages (flat rows: subject, from, date, isSeen, hasAttachments) in a mailbox, newest first. Pass `threadId` to fetch one thread's messages chronologically. Reads the local cache: for mail that has just arrived use findNewMail.",
       "handler": "backend",
       "scope": "resource",
       "paramsSchema": {
         "type": "object",
         "properties": {
+          "accountId": {
+            "type": "integer",
+            "description": "One of the Email Applet's accounts (`listAccounts`). May be left out when the Applet has one account, or when a mailbox, message or thread id names it."
+          },
           "mailboxId": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 0
+          },
+          "mailbox": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The mailbox by role (inbox, sent, drafts, spam, trash, archive, all) or by name, in place of `mailboxId`. Neither given: the inbox."
           },
           "limit": {
             "type": "integer",
@@ -1719,12 +1743,10 @@
             "minimum": 0
           },
           "threadId": {
-            "$ref": "#/properties/mailboxId"
+            "type": "integer",
+            "minimum": 1
           }
         },
-        "required": [
-          "mailboxId"
-        ],
         "additionalProperties": false
       },
       "returnsSchema": {
@@ -1984,7 +2006,7 @@
       "category": "mailboxes",
       "permission": "email:sync",
       "defaultEnabled": true,
-      "description": "Enqueue an immediate sync of ONE mailbox (e.g. the inbox) to pull the latest mail now, rather than waiting for the background scheduler. `jobType` defaults to incremental; other values: initial_recent, backfill, flags, body_fetch. Poll progress with syncStatus.",
+      "description": "Enqueue an immediate sync of ONE mailbox (e.g. the inbox) to pull the latest mail now, rather than waiting for the background scheduler. `jobType` defaults to incremental; other values: initial_recent, backfill, flags, body_fetch. It returns at once, before the sync has run: for mail that has just arrived use findNewMail, which waits for the mail server.",
       "handler": "backend",
       "scope": "resource",
       "paramsSchema": {
@@ -1997,13 +2019,16 @@
           "mailboxId": {
             "type": "integer"
           },
+          "mailbox": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The mailbox by role (inbox, sent, drafts, spam, trash, archive, all) or by name, in place of `mailboxId`. Neither given: the inbox."
+          },
           "jobType": {
             "type": "string"
           }
         },
-        "required": [
-          "mailboxId"
-        ],
         "additionalProperties": false
       },
       "returnsSchema": {
@@ -2922,11 +2947,183 @@
       ]
     },
     {
+      "name": "@rightplace/email.findNewMail",
+      "category": "messages",
+      "permission": "email:sync",
+      "defaultEnabled": true,
+      "description": "The newest mail that has just arrived, asked of the mail server itself, so it is found before the background sync has it: a verification code, a sign-in link, a reply the user is waiting for. Searches every account of the Email Applet (or the one `accountId` names), needs no ids, and returns the matches newest first with the readable text of the newest one in `newestBody.text`. Marks nothing as read. An empty `messages` means the mail is not there yet: wait a little and call again.",
+      "handler": "backend",
+      "scope": "resource",
+      "timeoutMs": 60000,
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "description": "One of the Email Applet's accounts (`listAccounts`). Left out: every account."
+          },
+          "from": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Part of the sender's name or address: `runpod`, `billing@acme.com`."
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Words of the subject."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Words anywhere in the mail. Gmail accounts take Gmail's search syntax here."
+          },
+          "withinHours": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 720,
+            "description": "How far back to look. Default 24."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Default 5."
+          },
+          "includeBody": {
+            "type": "boolean",
+            "description": "Read the newest match's text too. Default true."
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "accountId": {
+                  "type": "integer"
+                },
+                "account": {
+                  "type": "string"
+                },
+                "threadId": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "subject": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fromName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fromAddress": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "arrivedAt": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hasAttachments": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "newestBody": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "messageId": {
+                    "type": "integer"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  },
+                  "error": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "searched": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "integer"
+                },
+                "account": {
+                  "type": "string"
+                },
+                "found": {
+                  "type": "integer"
+                },
+                "error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "since": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "messages",
+          "newestBody",
+          "searched",
+          "since"
+        ]
+      },
+      "tags": [
+        "kind:action",
+        "safety:write"
+      ]
+    },
+    {
       "name": "@rightplace/email.searchServer",
       "category": "messages",
       "permission": "email:sync",
       "defaultEnabled": true,
-      "description": "Server-side search via IMAP SEARCH (subject + body, whole message). Fetches matches from the mail server and persists them into the local DB, then returns them newest-first. Gmail accounts search All Mail with Google's search syntax; other providers search the given mailbox. Pair with `search` (local FTS) for instant results.",
+      "description": "Server-side search via IMAP SEARCH (subject + body, whole message). Fetches matches from the mail server and persists them into the local DB, then returns them newest-first. Gmail accounts search All Mail with Google's search syntax; other providers search the given mailbox. Without a mailbox it searches the inbox. Pair with `search` (local FTS) for instant results. For mail that has just arrived use findNewMail.",
       "handler": "backend",
       "scope": "resource",
       "paramsSchema": {
@@ -2939,6 +3136,12 @@
           "mailboxId": {
             "type": "integer"
           },
+          "mailbox": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The mailbox by role (inbox, sent, drafts, spam, trash, archive, all) or by name, in place of `mailboxId`. Neither given: the inbox."
+          },
           "query": {
             "type": "string",
             "minLength": 1
@@ -2948,7 +3151,6 @@
           }
         },
         "required": [
-          "mailboxId",
           "query"
         ],
         "additionalProperties": false
@@ -3943,7 +4145,10 @@
           },
           "fields": {
             "type": "string",
-            "enum": ["connection", "all"]
+            "enum": [
+              "connection",
+              "all"
+            ]
           }
         },
         "additionalProperties": false
@@ -4730,6 +4935,7 @@
     "@rightplace/email.tagsForMessages",
     "@rightplace/email.listTags",
     "@rightplace/email.search",
+    "@rightplace/email.findNewMail",
     "@rightplace/email.searchServer",
     "@rightplace/email.searchAdvanced",
     "@rightplace/email.getAttachments",
@@ -4798,6 +5004,9 @@
       "path": "skills/find-email.md",
       "requires": [
         {
+          "method": "@rightplace/email.findNewMail"
+        },
+        {
           "method": "@rightplace/email.search"
         },
         {
@@ -4825,10 +5034,13 @@
     },
     {
       "id": "inspect-inbox",
-      "title": "Check, read and sort my inbox",
-      "description": "Shows the newest mail, opens a message and pulls in new mail; can also mark, star, move, save drafts or, after you confirm, delete. Use for \"any new emails?\", \"open the latest message\", \"refresh my inbox\", \"archive these\".",
+      "title": "Check my inbox, or get the code that just arrived",
+      "description": "Reads a mail that just arrived, such as a verification code, straight from the mail server in one call; also shows, opens, marks, moves or, after you confirm, deletes mail. Use for \"get me the code they just emailed\", \"any new emails?\", \"open the latest message\".",
       "path": "skills/inspect-inbox.md",
       "requires": [
+        {
+          "method": "@rightplace/email.findNewMail"
+        },
         {
           "method": "@rightplace/email.sync"
         },
