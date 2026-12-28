@@ -325,3 +325,22 @@ fn a_gmail_server_search_keeps_to_the_mailbox_that_was_named() {
     assert_eq!(query, None);
     assert!(answer["errors"][0]["error"].as_str().unwrap().contains("Trash and Spam"), "{answer}");
 }
+
+#[test]
+fn a_search_is_repeated_when_the_mail_store_was_busy() {
+    let asked = Rc::new(RefCell::new(0));
+    let count = asked.clone();
+    set_op_handler(move |_, p| {
+        *count.borrow_mut() += 1;
+        match (*count.borrow(), p["query"].as_str()) {
+            (1, _) => Err(("failed".into(), "Database error: database is locked".into())),
+            (_, Some("bad")) => Err(("failed".into(), "IMAP error: gone".into())),
+            _ => Ok(json!([])),
+        }
+    });
+    let ctx = Ctx { applet_id: APPLET_ID.to_owned(), resource_id: None };
+    assert!(invoke(&ctx, "email_server_search", json!({ "query": "x" })).is_ok());
+    assert_eq!(*asked.borrow(), 2);
+    assert!(invoke(&ctx, "email_server_search", json!({ "query": "bad" })).is_err());
+    assert_eq!(*asked.borrow(), 3);
+}

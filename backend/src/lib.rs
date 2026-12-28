@@ -174,7 +174,20 @@ email_methods! {
 /// arguments are the command's own, unchanged.
 pub(crate) fn invoke(ctx: &Ctx, cmd: &str, args: Value) -> R {
     let verb = mail_verb(cmd).ok_or_else(|| MethodError::new(format!("{cmd} has no mail operation")))?;
-    Ok(ctx.op(&format!("mail.{verb}"), args)?)
+    if verb != "serverSearch" {
+        return Ok(ctx.op(&format!("mail.{verb}"), args)?);
+    }
+    // A search stores what it found. At the moment a new mail comes in, the
+    // sync writes too, and RightPlace up to 1.0.0-rc.21 refuses the second one.
+    let mut left = 3;
+    loop {
+        let answer: R = ctx.op("mail.serverSearch", args.clone()).map_err(Into::into);
+        left -= 1;
+        match answer {
+            Err(e) if left > 0 && e.message.contains("database is locked") => (0..5).for_each(|_| rp_applet_guest::sleep_ms(100)),
+            answer => return answer,
+        }
+    }
 }
 
 /// The `mail.*` verb of each email command the methods use.

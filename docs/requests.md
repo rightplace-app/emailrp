@@ -8,12 +8,12 @@ takes. When a tool or a skill changes, go through the ones it touches; add the o
 | ✅ | The calls of this way were run on the real app, on two Gmail accounts (2026-12-28) |
 | 🟡 | Its mail calls were run; the whole way, with the other Applet, the browser or many recipients, was not |
 | 🧪 | Run in the backend's tests only |
-| ⏳ | Needs a RightPlace newer than 1.0.0-rc.21: attaching a file from the computer (`mail.addDraftFile`), and archiving on Gmail, which up to that version leaves the mail in Gmail's own inbox |
+| ⏳ | Needs the RightPlace desktop build after that of 2026-12-28: until then a downloaded attachment is stored as base64 text, and archiving on Gmail leaves the mail in Gmail's own inbox |
 | ⛔ | Not possible with mail; the skill says so and what to do in its place |
 
 No other mail server than Gmail was tried. Changing mails was tried on marked test mails only.
 
-**110 requests:** ✅ 69, 🟡 29, 🧪 4, ⏳ 6, ⛔ 2
+**110 requests:** ✅ 63, 🟡 23, 🧪 1, ⏳ 21, ⛔ 2
 
 ## A. New mail
 
@@ -77,8 +77,8 @@ No other mail server than Gmail was tried. Changing mails was tried on marked te
 | D4 | 이 메일 앤한테 전달해줘 (forward this email to Ann) | `compose-email` | prepareDraft forward | ✅ |
 | D5 | 초안 좀 더 짧게 고쳐줘 (make the email draft shorter) | `compose-email` | prepareDraft draftId | ✅ |
 | D6 | 평소 내 말투로 써줘 (write the email in my usual tone) | `compose-email` | findMail to sent, readMessages, prepareDraft | 🟡 |
-| D7 | 보고서 파일 붙여서 메일 보내줘 (send an email with the report file attached) | `compose-email` | prepareDraft files | ⏳ |
-| D8 | 지난번 메일에 있던 계약서 붙여서 새 메일 써줘 (write a new email with the contract from an earlier email attached) | `compose-email` | prepareDraft attachments | 🧪 |
+| D7 | 보고서 파일 붙여서 메일 보내줘 (send an email with the report file attached) | `compose-email` | prepareDraft files | ✅ |
+| D8 | 지난번 메일에 있던 계약서 붙여서 새 메일 써줘 (write a new email with the contract from an earlier email attached) | `compose-email` | prepareDraft attachments | ⏳ |
 | D9 | send it | `send-via-smtp` | sendDraft | ✅ |
 | D10 | 그래 보내 (yes, send the email) | `send-via-smtp` | sendDraft | ✅ |
 | D11 | 숨은 참조로 회계팀 넣어서 보내줘 (send the email with accounting in bcc) | `compose-email` | prepareDraft bcc | 🧪 |
@@ -92,14 +92,14 @@ No other mail server than Gmail was tried. Changing mails was tried on marked te
 
 | | Request | Skill | Way | |
 |---|---|---|---|---|
-| E1 | 안나가 보낸 계약서 PDF 읽어줘 (read the contract PDF that Anna emailed) | `mail-attachments` | findMail hasAttachment, readAttachment | ✅ |
-| E2 | save all invoices of this month | `mail-attachments` | findMail, readMessages, readAttachment | ✅ |
-| E3 | 첨부된 엑셀에 뭐가 들어 있어? (what is in the Excel file attached to the email) | `mail-attachments` | readAttachment path | ✅ |
-| E4 | 메일로 온 사진들 폴더에 모아줘 (save the photos I got by email into a folder) | `mail-attachments` | findMail, readAttachment | ✅ |
-| E5 | 두 계약서 버전 차이 알려줘 (compare the two contract versions attached to emails) | `mail-attachments` | readAttachment twice | ✅ |
-| E6 | 첨부파일이 여러 개인데 견적서만 열어줘 (open only the quote among the attachments of the email) | `mail-attachments` | readAttachment name | 🧪 |
-| E7 | 첨부된 일정 파일 내용 알려줘 (what does the calendar file attached to the email say) | `mail-attachments` | readAttachment text | 🧪 |
-| E8 | 첨부파일 있는 메일을 첨부까지 그대로 전달해줘 (forward the email with its attachments) | `mail-attachments` | prepareDraft forward | 🟡 |
+| E1 | 안나가 보낸 계약서 PDF 읽어줘 (read the contract PDF that Anna emailed) | `mail-attachments` | findMail hasAttachment, readAttachment | ⏳ |
+| E2 | save all invoices of this month | `mail-attachments` | findMail, readMessages, readAttachment | ⏳ |
+| E3 | 첨부된 엑셀에 뭐가 들어 있어? (what is in the Excel file attached to the email) | `mail-attachments` | readAttachment path | ⏳ |
+| E4 | 메일로 온 사진들 폴더에 모아줘 (save the photos I got by email into a folder) | `mail-attachments` | findMail, readAttachment | ⏳ |
+| E5 | 두 계약서 버전 차이 알려줘 (compare the two contract versions attached to emails) | `mail-attachments` | readAttachment twice | ⏳ |
+| E6 | 첨부파일이 여러 개인데 견적서만 열어줘 (open only the quote among the attachments of the email) | `mail-attachments` | readAttachment name | ⏳ |
+| E7 | 첨부된 일정 파일 내용 알려줘 (what does the calendar file attached to the email say) | `mail-attachments` | readAttachment text | ⏳ |
+| E8 | 첨부파일 있는 메일을 첨부까지 그대로 전달해줘 (forward the email with its attachments) | `mail-attachments` | prepareDraft forward | ⏳ |
 
 ## F. Cleaning up
 
@@ -137,32 +137,32 @@ No other mail server than Gmail was tried. Changing mails was tried on marked te
 | | Request | Skill | Way | |
 |---|---|---|---|---|
 | H1 | 이 메일들로 할 일 만들어줘 (make tasks from these emails) | `mail-to-work` | readMessages, task.addTask | 🟡 |
-| H2 | 올해 결제 메일 전부 찾아서 시트로 정리해줘 (find all payment emails of this year and put them in a spreadsheet) | `mail-to-work` | findMail, readAttachment, spreadsheet | 🟡 |
+| H2 | 올해 결제 메일 전부 찾아서 시트로 정리해줘 (find all payment emails of this year and put them in a spreadsheet) | `mail-to-work` | findMail, readAttachment, spreadsheet | ⏳ |
 | H3 | make tasks from the bug reports customers mailed | `mail-to-work` | findMail, readMessages, task.addTask, addComment | 🟡 |
 | H4 | 프로젝트 메일 읽고 경과 보고서 문서로 써줘 (read the project emails and write a progress report document) | `mail-to-work` | findMail, readMessages, docs | 🟡 |
 | H5 | 시트에 있는 숫자로 이 메일에 답장해줘 (answer this email with the numbers from the spreadsheet) | `mail-to-work` | readMessages, spreadsheet, prepareDraft | 🟡 |
-| H6 | 지원자 메일을 표로 만들고 이력서는 폴더에 모아줘 (make a table of applicants from their emails and save their resumes in a folder) | `mail-to-work` | findMail, readMessages, readAttachment, spreadsheet | 🟡 |
+| H6 | 지원자 메일을 표로 만들고 이력서는 폴더에 모아줘 (make a table of applicants from their emails and save their resumes in a folder) | `mail-to-work` | findMail, readMessages, readAttachment, spreadsheet | ⏳ |
 | H7 | 담당자별로 남은 할 일을 각자에게 메일로 보내줘 (email each person their open tasks) | `mail-to-work` | task, prepareDraft per person, sendDraft | 🟡 |
 | H8 | 계약서 메일 오면 알려주고 할 일도 만들어줘 (tell me when the contract email arrives and make a task) | `mail-to-work` | findNewMail at intervals, task.addTask | 🟡 |
-| H9 | 청구서 금액 합계 내서 회계사한테 메일로 보내줘 (add up the invoice amounts from emails and mail the total to the accountant) | `mail-to-work` | findMail, readAttachment, prepareDraft attachments | 🟡 |
+| H9 | 청구서 금액 합계 내서 회계사한테 메일로 보내줘 (add up the invoice amounts from emails and mail the total to the accountant) | `mail-to-work` | findMail, readAttachment, prepareDraft attachments | ⏳ |
 | H10 | 답장 안 온 견적 요청 찾아서 업체별로 재촉 메일 써줘 (find quote requests without an answer and write a reminder email for each supplier) | `mail-digest` | listWaiting others, readMessages, prepareDraft reply | 🟡 |
-| H11 | 메일로 온 회의 요청 전부 모아서 언제가 비는지 정리해줘 (collect the meeting requests from my emails and see when I am free) | `mail-to-work` | findMail, readMessages, readAttachment ics | 🟡 |
+| H11 | 메일로 온 회의 요청 전부 모아서 언제가 비는지 정리해줘 (collect the meeting requests from my emails and see when I am free) | `mail-to-work` | findMail, readMessages, readAttachment ics | ⏳ |
 | H12 | 고객 문의 메일을 유형별로 나눠서 표로 만들고 답장 초안까지 써줘 (sort customer inquiry emails by type into a table and draft the replies) | `mail-to-work` | findMail, readMessages, spreadsheet, prepareDraft | 🟡 |
-| H13 | 구독 서비스 결제 메일 모아서 한 달에 얼마 나가는지 알려줘 (collect subscription payment emails and tell me the monthly cost) | `mail-to-work` | findMail, readMessages, readAttachment | ✅ |
+| H13 | 구독 서비스 결제 메일 모아서 한 달에 얼마 나가는지 알려줘 (collect subscription payment emails and tell me the monthly cost) | `mail-to-work` | findMail, readMessages, readAttachment | ⏳ |
 | H14 | 여행 예약 메일 모아서 일정표 만들어줘 (make an itinerary from my travel booking emails) | `mail-to-work` | findMail, readMessages, docs | 🟡 |
 | H15 | 메일에서 연락처 뽑아서 명단 만들어줘 (extract contacts from emails into a list) | `mail-to-work` | findMail, readMessages, spreadsheet | 🟡 |
 | H16 | 이 메일 대화 내용으로 회의록 만들고 참석자들한테 보내줘 (write meeting minutes from this email conversation and send them to the participants) | `mail-to-work` | readMessages threadId, docs, prepareDraft | 🟡 |
 | H17 | 서버 경고 메일 모아서 언제 자주 나는지 분석해줘 (collect server alert emails and analyze when they happen) | `mail-to-work` | findMail pages, listSenders | ✅ |
 | H18 | 뉴스레터 최근 다섯 개 읽고 핵심만 정리한 다음 원본은 보관해줘 (read the last five newsletters, summarize them and archive the originals) | `mail-digest` | findMail, readMessages, tidyMail | 🟡 |
 | H19 | 거래처가 계좌 바뀌었다는데 진짜인지 보고 답장 초안 써줘 (a supplier emailed new bank details, check whether it is genuine and draft a reply) | `mail-trouble` | readMessages includeLinks, findMail, prepareDraft | 🟡 |
-| H20 | 메일에 첨부된 CSV를 시트에 넣고 합계 메일로 답장해줘 (put the CSV attached to the email into a spreadsheet and reply with the total) | `mail-to-work` | readAttachment text, spreadsheet, prepareDraft reply | 🟡 |
+| H20 | 메일에 첨부된 CSV를 시트에 넣고 합계 메일로 답장해줘 (put the CSV attached to the email into a spreadsheet and reply with the total) | `mail-to-work` | readAttachment text, spreadsheet, prepareDraft reply | ⏳ |
 | H21 | 지난 분기 고객사별 메일 주고받은 횟수를 표로 만들어줘 (make a table of how many emails I exchanged with each customer last quarter) | `mail-to-work` | findMail, getSender, spreadsheet | 🟡 |
 | H22 | 환불 요청 메일 찾아서 처리 안 된 것만 할 일로 올려줘 (find refund request emails and make tasks for the unhandled ones) | `mail-to-work` | findMail, listWaiting, readMessages, task | 🟡 |
-| H23 | 코드 받아서 로그인하고 청구서 내려받아 회계 메일로 보내줘 (get the login code from email, download the invoice and email it to accounting) | `mail-to-work` | browser, findNewMail, prepareDraft files | ⏳ |
+| H23 | 코드 받아서 로그인하고 청구서 내려받아 회계 메일로 보내줘 (get the login code from email, download the invoice and email it to accounting) | `mail-to-work` | browser, findNewMail, prepareDraft files | 🟡 |
 | H24 | 매일 아침 중요한 메일만 요약해서 알려줘 (summarize the important emails every morning) | `mail-digest` | findMail after, readMessages, run by a schedule outside | 🟡 |
 | H25 | 두 계정에 흩어진 이 고객 메일을 시간 순서로 정리해줘 (put the emails with this customer from both accounts in order of time) | `mail-digest` | findMail, readMessages | ✅ |
-| H26 | 보낸 견적 중에 답 없는 것과 가격을 표로 만들어줘 (make a table of the quotes I sent that got no answer, with the prices) | `mail-to-work` | listWaiting others, readAttachment, spreadsheet | 🟡 |
-| H27 | 이 메일 내용이 맞는지 계약서 첨부랑 비교해줘 (check this email against the attached contract) | `mail-attachments` | readMessages, readAttachment | ✅ |
+| H26 | 보낸 견적 중에 답 없는 것과 가격을 표로 만들어줘 (make a table of the quotes I sent that got no answer, with the prices) | `mail-to-work` | listWaiting others, readAttachment, spreadsheet | ⏳ |
+| H27 | 이 메일 내용이 맞는지 계약서 첨부랑 비교해줘 (check this email against the attached contract) | `mail-attachments` | readMessages, readAttachment | ⏳ |
 | H28 | 신규 가입 메일 확인하고 환영 메일 초안 만들어줘 (check new sign-up emails and draft a welcome email) | `mail-to-work` | findMail, readMessages, prepareDraft | 🟡 |
 
 ## Can an agent find the skill?
