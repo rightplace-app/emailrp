@@ -63,7 +63,7 @@ After a change to a skill, end Dev mode and start it again before `find`: a rebu
 
 | Found | Done |
 |---|---|
-| The right skill came first for 605 (55%) and among the first three for 921 (83%). For the first 110 requests alone it had been 91 | Each skill has 24 example requests (`skills/*.search.json`): 73% and 95%. Of the 626 requests that resemble no example: 69% and 94%, before 55% and 83% |
+| The right skill came first for 605 (55%) and among the first three for 921 (83%). For the first 110 requests alone it had been 91 | Each skill has 24 example requests (`skills/*.search.json`): 73% and 95%. Of the 626 requests that resemble no example: 69% and 94%, before 56% and 86% |
 | `findMail` with 50 rows and 10 read mails went over the size limit, so an agent had to call again | Beside a long list fewer mails are read; the answer always fits |
 | `readMessages` with links of three newsletters went over it too | The last links are left out and counted in `linksLeftOut` |
 | "Empty my inbox" was refused, and the skill did not say how to go on | `mail-cleanup` says it |
