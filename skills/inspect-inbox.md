@@ -19,8 +19,8 @@ It asks the mail server in every account, so the mail is found before the app ha
 
 ## What is in the inbox
 
-- `@rightplace/email.findMail` `{ mailbox: "inbox" }`: the newest 20 of every account, short rows. Add `unread: true`, `accountId`, `after: "2026-12-28"`. Next page: `before` = the `date` of the last row.
-- Read them: `@rightplace/email.readMessages` `{ messageIds: [...] }` (up to 20) or `{ threadId }` for a conversation. Nothing is marked as read.
+- `@rightplace/email.findMail` `{ mailbox: "inbox" }`: the newest 20 of every account, short rows. Add `unread: true`, `accountId`, `after: "2026-12-28"`. `read: 1` opens the newest one in the same call, up to `read: 10`. Next page: `before` = the `date` of the last row.
+- Read others: `@rightplace/email.readMessages` `{ messageIds: [...] }` (up to 20) or `{ threadId }` for a conversation. Nothing is marked as read.
 - Summaries, what matters, what needs an answer: skill `mail-digest`.
 - A mailbox by role (`inbox`, `sent`, `drafts`, `spam`, `trash`, `archive`) or by its name. `listMailboxes` `{ accountId }` lists them with ids and unread counts; `listAccounts` lists the accounts.
 

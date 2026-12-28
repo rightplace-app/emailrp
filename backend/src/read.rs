@@ -193,6 +193,22 @@ pub(crate) fn attachment_parts(ctx: &Ctx, message_id: &Value) -> Result<Vec<Valu
 }
 
 pub fn read_messages(ctx: &Ctx, params: Value) -> R {
+    read_within(ctx, params, ANSWER_BYTES)
+}
+
+/// The first mails a finding method answers with, read in the same call: a
+/// caller that looks for a mail nearly always reads it next. `room` is what the
+/// rest of the answer leaves.
+pub(crate) fn read_first(ctx: &Ctx, params: &Value, found: &[Value], id: &str, rest: usize) -> R {
+    let wanted = params.get("read").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let ids: Vec<Value> = found.iter().take(wanted).map(|row| row[id].clone()).collect();
+    if ids.is_empty() {
+        return Ok(json!([]));
+    }
+    Ok(read_within(ctx, json!({ "messageIds": ids }), ANSWER_BYTES.saturating_sub(rest).max(2_000))?["messages"].take())
+}
+
+fn read_within(ctx: &Ctx, params: Value, room: usize) -> R {
     let started = now_ms();
     let asked = params.get("maxChars").and_then(Value::as_u64).map(|n| n as usize);
     let (quoted, with_links) = (params["includeQuoted"] == json!(true), params["includeLinks"] == json!(true));
@@ -215,7 +231,7 @@ pub fn read_messages(ctx: &Ctx, params: Value) -> R {
         rows
     };
     let mut messages = Vec::new();
-    let share = DEFAULT_BYTES / rows.len().max(1);
+    let share = DEFAULT_BYTES.min(room) / rows.len().max(1);
     for row in &rows {
         let id = &row["id"];
         let read = match now_ms() - started < BUDGET_MS {
@@ -255,7 +271,7 @@ pub fn read_messages(ctx: &Ctx, params: Value) -> R {
     }
     // Long names and links can still make it too long: shorten the texts more.
     let mut limit = share;
-    while asked.is_none() && !with_links && limit > 100 && json!(messages).to_string().len() > ANSWER_BYTES {
+    while asked.is_none() && !with_links && limit > 100 && json!(messages).to_string().len() > room {
         limit = limit * 4 / 5;
         for message in &mut messages {
             let (fits, less) = cut_bytes(text(message, "text"), limit);

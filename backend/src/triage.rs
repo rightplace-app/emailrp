@@ -110,7 +110,8 @@ WHERE m.date >= {from} AND m.date <= {to}",
     out.sort_by(|a, b| text(b, "date").cmp(text(a, "date")));
     let total = out.len();
     out.truncate(limit);
-    Ok(json!({ "conversations": out, "total": total, "fromStrangers": left_out }))
+    let read = crate::read::read_first(ctx, &params, &out, "messageId", json!(out).to_string().len() + 200)?;
+    Ok(json!({ "conversations": out, "read": read, "total": total, "fromStrangers": left_out }))
 }
 
 /// Who writes into the inbox, most mail first.

@@ -3180,7 +3180,7 @@
       "category": "messages",
       "permission": "email:read",
       "defaultEnabled": true,
-      "description": "Find mail in every account with one call: by words, sender, recipient, subject, date, unread, starred or attachment. Looks on this computer first and, when nothing is found there, asks the mail server. Newest first, short rows; read them with `readMessages`. With no condition but `mailbox: \"inbox\"` it lists the newest mail. The first tool for any mail that is not brand new (for that `findNewMail`).",
+      "description": "Find mail in every account with one call: by words, sender, recipient, subject, date, unread, starred or attachment. Looks on this computer first and, when nothing is found there, asks the mail server. Newest first, short rows; `read: 3` also returns the text of the first 3. With no condition but `mailbox: \"inbox\"` it lists the newest mail. The first tool for any mail that is not brand new (for that `findNewMail`).",
       "handler": "backend",
       "scope": "resource",
       "timeoutMs": 120000,
@@ -3253,6 +3253,12 @@
               "never"
             ],
             "description": "Ask the mail server: `auto` (default) only when nothing is found on this computer, `always`, or `never`."
+          },
+          "read": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Also read the first mails, this many, and return their text in `read`, in the form of `readMessages`. Saves the second call; use it whenever you would read them next."
           }
         },
         "additionalProperties": false
@@ -3336,6 +3342,12 @@
                   "type": "string"
                 }
               }
+            }
+          },
+          "read": {
+            "type": "array",
+            "items": {
+              "type": "object"
             }
           }
         },
@@ -3959,6 +3971,12 @@
             "minimum": 1,
             "maximum": 100,
             "description": "Default 20."
+          },
+          "read": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Also read the first conversations, this many, and return their text in `read`, in the form of `readMessages`. Saves the second call; use it whenever you would read them next."
           }
         },
         "additionalProperties": false
@@ -4039,6 +4057,12 @@
           },
           "fromStrangers": {
             "type": "integer"
+          },
+          "read": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
           }
         },
         "required": [

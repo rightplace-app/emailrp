@@ -2,10 +2,10 @@
 
 Pass the Email Applet's `resourceId` in every call; the examples leave it out.
 
-**Start with `findMail`.** One call searches every account on this computer and asks the mail server by itself when nothing is found here.
+**Start with `findMail`.** One call searches every account on this computer and asks the mail server by itself when nothing is found here. `read: 3` returns the text of the first 3 with it, in `read[]`: often the whole job.
 
 ```sh
-rprp call @rightplace/email.findMail --resource <resourceId> --args '{"from":"acme","words":"receipt","after":"2025-01-01","before":"2026-01-01"}'
+rprp call @rightplace/email.findMail --resource <resourceId> --args '{"from":"acme","words":"receipt","after":"2025-01-01","before":"2026-01-01","read":3}'
 ```
 
 For a mail or a code that has **just arrived** use `findNewMail` (skill `inspect-inbox`).
@@ -27,7 +27,7 @@ For a mail or a code that has **just arrived** use `findNewMail` (skill `inspect
 - `errors[]`: an account that could not be searched, or has no such mailbox. Say so. Gmail's server search does not reach Trash and Spam: there only the mail on this computer is searched.
 - `date` is UTC.
 
-Then read the right ones: `readMessages` `{ messageIds: [...] }`, or `{ threadId }` for the whole conversation. Report subject, sender and date, and say it when several fit: do not pick one silently.
+The right ones are not among those read: `readMessages` `{ messageIds: [...] }`, or `{ threadId }` for the whole conversation. Report subject, sender and date, and say it when several fit: do not pick one silently.
 
 ## Special searches
 

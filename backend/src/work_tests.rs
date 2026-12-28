@@ -344,3 +344,14 @@ fn a_search_is_repeated_when_the_mail_store_was_busy() {
     assert!(invoke(&ctx, "email_server_search", json!({ "query": "bad" })).is_err());
     assert_eq!(*asked.borrow(), 3);
 }
+
+#[test]
+fn a_found_mail_is_read_in_the_same_call() {
+    let (ctx, calls) = applet("");
+    let found = call(&ctx, "findMail", json!({ "accountId": 1, "subject": "Invoice", "read": 3 }));
+    assert_eq!(found["read"][0]["id"], json!(100), "{found}");
+    assert_eq!(found["read"][0]["text"], "Pay by Friday.");
+    assert_eq!(found["read"][0]["attachments"][0]["filename"], "Invoice.pdf");
+    assert!(calls.borrow().is_empty(), "its text is here already");
+    assert_eq!(call(&ctx, "findMail", json!({ "accountId": 1, "subject": "Invoice" }))["read"], json!([]));
+}
