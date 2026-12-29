@@ -73,6 +73,18 @@
       "operations": [
         "extractKnowledge"
       ]
+    },
+    {
+      "id": "mail",
+      "role": "search",
+      "schemaVersion": 1,
+      "resourceTypes": [
+        "email"
+      ],
+      "method": "@rightplace/email.answerSearch",
+      "operations": [
+        "search"
+      ]
     }
   ],
   "categories": [
@@ -2976,6 +2988,52 @@
             "categorySource"
           ],
           "additionalProperties": false
+        }
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/email.answerSearch",
+      "category": "messages",
+      "permission": "email:read",
+      "defaultEnabled": true,
+      "description": "Answers RightPlace's own search (Quick Nav, Home search, `rprp search`) for one Email Applet: up to 10 of its mails that carry every word, each with the address that opens it in this Email Applet. RightPlace calls it once for each Email Applet; to search mail yourself, call `search` or `findMail`.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "providerRole": {
+            "type": "string",
+            "const": "search"
+          },
+          "operation": {
+            "type": "string",
+            "const": "search"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "operation",
+          "params"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": {}
         }
       },
       "tags": [

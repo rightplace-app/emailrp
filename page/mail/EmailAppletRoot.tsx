@@ -398,7 +398,7 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
             );
           })}
           <div className="comp-email-applet__mail flex-1 min-h-0">
-            <BoundMailPage resourceId={resourceId} accountIds={accountIds} />
+            <BoundMailPage resourceId={resourceId} accountIds={accountIds} linkedMailId={linkedMail((ctx as { tabPath?: string }).tabPath)} />
           </div>
         </div>
       )}
@@ -461,7 +461,28 @@ function EmailOnboarding({
   );
 }
 
-function BoundMailPage({ resourceId, accountIds }: { resourceId: string; accountIds: number[] }) {
+/**
+ * A mail named by the tab's address (a row of RightPlace's search) is shown
+ * when the page opens and when the address names another one. Opening the
+ * page can still choose a mailbox (the inbox, on a first visit), and choosing
+ * a mailbox clears what is shown, so the mail is shown once more when the
+ * first mailbox is in place. It is placed after the page: its effect runs
+ * after the page's own.
+ */
+function OpenLinkedMail({ messageId }: { messageId: number | null }) {
+  const mailboxId = useAtomValue(selectedMailboxIdAtom);
+  const open = useSetAtom(openLinkedMailAtom);
+  const shown = useRef<{ messageId: number; settled: boolean } | null>(null);
+  useEffect(() => {
+    if (messageId == null) return;
+    if (shown.current?.messageId === messageId && shown.current.settled) return;
+    open(messageId);
+    shown.current = { messageId, settled: mailboxId != null };
+  }, [messageId, mailboxId, open]);
+  return null;
+}
+
+function BoundMailPage({ resourceId, accountIds, linkedMailId }: { resourceId: string; accountIds: number[]; linkedMailId: number | null }) {
   // One store per Resource; the account list updates it in place.
   const [store] = useState(() => {
     const s = createStore();
@@ -477,6 +498,7 @@ function BoundMailPage({ resourceId, accountIds }: { resourceId: string; account
     <Provider store={store}>
       <div className="comp-email-applet h-full w-full">
         <EmailAppletPage />
+        <OpenLinkedMail messageId={linkedMailId} />
       </div>
     </Provider>
   );

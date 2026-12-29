@@ -24,6 +24,8 @@ const UNSCOPED: &[&str] = &[
     "listSyncedAccounts", "publishAccounts", "setAccountListed",
     "openCompose", "startServices", "setViewActive", "setSyncPaused", "testConnectionRaw",
     "listSignatures", "accountSignatures", "createSignature", "updateSignature", "deleteSignature", "assignSignature",
+    // RightPlace's search: it names no account and reads the calling Applet's own (`answer.rs`).
+    "answerSearch",
 ];
 
 /// Verbs that connect a new account. They run before the account is listed in

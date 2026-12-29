@@ -14,6 +14,7 @@
 //! manifest schemas the codegen wrote from the same Zod objects.
 
 mod accounts;
+mod answer;
 mod arrived;
 mod db;
 mod find;
@@ -109,6 +110,7 @@ email_methods! {
     tagsForMessages => tags_for_messages,
     listTags => list_tags,
     search => search_accounts,
+    answerSearch => answer::answer_search,
     searchServer => search_server_accounts,
     findNewMail => arrived::find_new_mail,
     findMail => find::find_mail,
@@ -785,6 +787,9 @@ mod table_tests;
 
 #[cfg(test)]
 mod accounts_tests;
+
+#[cfg(test)]
+mod answer_tests;
 
 #[cfg(test)]
 mod arrived_tests;

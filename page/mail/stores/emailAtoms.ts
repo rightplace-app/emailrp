@@ -87,6 +87,17 @@ export const selectedThreadIdAtom = atom(
   }
 );
 
+/**
+ * Show one mail by id, as a row of the page's own search result does: no
+ * thread selected (so the viewer loads the single mail) and that mail
+ * selected. The thread is cleared without saving, as restoring writes: a mail
+ * opened from RightPlace's search is not the place the next visit returns to.
+ */
+export const openLinkedMailAtom = atom(null, (_get, set, messageId: number) => {
+  set(_selectedThreadIdBase, null);
+  set(selectedMessageIdAtom, messageId);
+});
+
 /** Account ids of this Email Applet that are connected on this device. */
 export const boundAccountIdsAtom = atom<number[]>([]);
 
