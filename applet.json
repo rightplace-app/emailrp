@@ -6320,6 +6320,12 @@
   "widgetPanels": [],
   "skills": [
     {
+      "id": "handed-context",
+      "title": "What you can do with a handed item",
+      "description": "The short text an agent gets together with an rpid of this Applet. Read a fuller skill before acting.",
+      "path": "skills/handed-context.md"
+    },
+    {
       "id": "inspect-inbox",
       "title": "Check my inbox, or get the code that just arrived",
       "description": "Gets a verification code or sign-in link that just arrived, waiting for it when asked, and shows, opens, marks and moves mail in the inbox. Use for \"get me the code they just emailed\", \"any new emails?\", \"show today's emails\", \"how many unread emails do I have?\", \"open the latest message\", \"mark this email as read\", \"star this email\".",
