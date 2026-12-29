@@ -6,13 +6,16 @@
 //! The call is for one Email Applet, as every call that reads mail is
 //! (`scope.rs`): only the accounts that Applet lists are searched, with the
 //! same statement and the same literal query as `search` (`search_body`). A
-//! row leads to the calling Applet (`/tab/resource/<id>?mail=<message id>`,
-//! read by the page's `linkedMail`). Message ids are local rows: the route is
-//! made and used on the same computer, and nothing is stored.
+//! row leads to the calling Applet
+//! (`/tab/resource/<id>?mail=<message id>&account=<id>&mailbox=<id>`, read by the
+//! page's `linkedMail`): the page opens the mail in its own account and mailbox, so
+//! its body, an answer and a move go there. The ids are local rows: the route is made
+//! and used on the same computer, and nothing is stored.
 
-use crate::{scope, R};
-use rp_applet_guest::Ctx;
+use crate::{db, scope, R};
+use rp_applet_guest::{Ctx, MethodError};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
 /// Rows asked of each account, and rows answered in all.
 const LIMIT: usize = 10;
@@ -41,25 +44,49 @@ pub fn answer_search(ctx: &Ctx, input: Value) -> R {
     // Each account answered best match first; between accounts the newest mail leads.
     found.sort_by(|a, b| b["date"].as_str().cmp(&a["date"].as_str()));
     found.truncate(LIMIT);
-    let hits: Vec<Value> = found.iter().filter_map(|row| hit(resource, row)).collect();
+    let mailboxes = mailboxes_of(ctx, &found)?;
+    let hits: Vec<Value> = found.iter().filter_map(|row| hit(resource, row, &mailboxes)).collect();
     Ok(json!([{ "category": CATEGORY, "label": "Email Messages", "hits": hits, "totalInCategory": total }]))
 }
 
+/// A mailbox that holds each mail: the inbox first, then a folder of its own (Sent, a
+/// label), then Gmail's collections, which hold mail of the others too.
+fn mailboxes_of(ctx: &Ctx, rows: &[Value]) -> Result<HashMap<i64, i64>, MethodError> {
+    let ids: Vec<Value> = rows.iter().map(|row| row["id"].clone()).collect();
+    let marks = vec!["?"; ids.len()].join(",");
+    let sql = format!(
+        "SELECT mm.message_id, mm.mailbox_id FROM message_mailbox mm JOIN mailbox b ON b.id = mm.mailbox_id \
+         WHERE mm.message_id IN ({marks}) \
+         ORDER BY CASE b.role WHEN 'inbox' THEN 0 WHEN 'all' THEN 2 WHEN 'important' THEN 3 WHEN 'starred' THEN 3 ELSE 1 END, mm.mailbox_id"
+    );
+    let mut first = HashMap::new();
+    for row in db::query(ctx, &sql, ids)? {
+        if let (Some(message), Some(mailbox)) = (row["message_id"].as_i64(), row["mailbox_id"].as_i64()) {
+            first.entry(message).or_insert(mailbox);
+        }
+    }
+    Ok(first)
+}
+
 /// One mail as a row of RightPlace's search (`SearchHit`, camelCase).
-fn hit(resource: &str, row: &Value) -> Option<Value> {
+fn hit(resource: &str, row: &Value, mailboxes: &HashMap<i64, i64>) -> Option<Value> {
     let id = row["id"].as_i64()?;
     let text = |key: &str| row[key].as_str().map(str::trim).filter(|s| !s.is_empty());
     let from = text("fromName").or(text("fromAddress")).unwrap_or("Unknown");
     let subtitle = match text("date") {
-        Some(date) => format!("{from} · {date}"),
+        Some(date) => format!("{from} · {}", date.get(..10).unwrap_or(date)),
         None => from.to_owned(),
+    };
+    let place = match (row["accountId"].as_i64(), mailboxes.get(&id)) {
+        (Some(account), Some(mailbox)) => format!("&account={account}&mailbox={mailbox}"),
+        _ => String::new(),
     };
     Some(json!({
         "id": format!("mail:{id}"),
         "title": text("subject").unwrap_or("(no subject)"),
         "subtitle": subtitle,
         "category": CATEGORY,
-        "route": format!("/tab/resource/{resource}?mail={id}"),
+        "route": format!("/tab/resource/{resource}?mail={id}{place}"),
         "matchSnippet": text("snippet"),
         "icon": null,
         "score": 1.0,

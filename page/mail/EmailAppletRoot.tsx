@@ -21,7 +21,7 @@ import {
   selectedMailboxIdAtom,
   setBoundAccountsAtom,
 } from "./stores/emailAtoms";
-import { linkedMail } from "./lib/linkedMail";
+import { linkedMail, type LinkedMail } from "./lib/linkedMail";
 import EmailAppletPage from "./EmailAppletPage";
 import AddEmailModal from "./AddEmailModal";
 import type { Method } from "./ConnectEmailAccount";
@@ -404,7 +404,7 @@ export default function EmailAppletRoot({ ctx }: { ctx: AppletCtx }) {
             );
           })}
           <div className="comp-email-applet__mail flex-1 min-h-0">
-            <BoundMailPage resourceId={resourceId} accountIds={accountIds} linkedMailId={linkedMail((ctx as { tabPath?: string }).tabPath)} />
+            <BoundMailPage resourceId={resourceId} accountIds={accountIds} linked={linkedMail((ctx as { tabPath?: string }).tabPath)} />
           </div>
         </div>
       )}
@@ -471,24 +471,31 @@ function EmailOnboarding({
  * A mail named by the tab's address (a row of RightPlace's search) is shown
  * when the page opens and when the address names another one. Opening the
  * page can still choose a mailbox (the inbox, on a first visit), and choosing
- * a mailbox clears what is shown, so the mail is shown once more when the
- * first mailbox is in place. It is placed after the page: its effect runs
+ * a mailbox clears what is shown, so the mail is shown once more when its
+ * mailbox (or, for an address without one, the first mailbox) is in place. It is placed after the page: its effect runs
  * after the page's own.
  */
-function OpenLinkedMail({ messageId }: { messageId: number | null }) {
+function OpenLinkedMail({ linked }: { linked: LinkedMail | null }) {
   const mailboxId = useAtomValue(selectedMailboxIdAtom);
   const open = useSetAtom(openLinkedMailAtom);
   const shown = useRef<{ messageId: number; settled: boolean } | null>(null);
+  const messageId = linked?.messageId ?? null;
+  const accountId = linked?.place?.accountId ?? null;
+  const wantedMailbox = linked?.place?.mailboxId ?? null;
   useEffect(() => {
     if (messageId == null) return;
     if (shown.current?.messageId === messageId && shown.current.settled) return;
-    open(messageId);
-    shown.current = { messageId, settled: mailboxId != null };
-  }, [messageId, mailboxId, open]);
+    const place = accountId != null && wantedMailbox != null ? { accountId, mailboxId: wantedMailbox } : null;
+    // Settled in the run that finds the mailbox in place: the page's own effect cleared before this one.
+    const settled = place ? mailboxId === wantedMailbox : mailboxId != null;
+    const moved = shown.current?.messageId === messageId;
+    open({ messageId, place });
+    shown.current = { messageId, settled: settled || (moved && mailboxId != null) };
+  }, [messageId, accountId, wantedMailbox, mailboxId, open]);
   return null;
 }
 
-function BoundMailPage({ resourceId, accountIds, linkedMailId }: { resourceId: string; accountIds: number[]; linkedMailId: number | null }) {
+function BoundMailPage({ resourceId, accountIds, linked }: { resourceId: string; accountIds: number[]; linked: LinkedMail | null }) {
   // One store per Resource; the account list updates it in place.
   const [store] = useState(() => {
     const s = createStore();
@@ -504,7 +511,7 @@ function BoundMailPage({ resourceId, accountIds, linkedMailId }: { resourceId: s
     <Provider store={store}>
       <div className="comp-email-applet h-full w-full">
         <EmailAppletPage />
-        <OpenLinkedMail messageId={linkedMailId} />
+        <OpenLinkedMail linked={linked} />
       </div>
     </Provider>
   );

@@ -25,6 +25,11 @@ fn run(request: Value, fail_account: Option<i64>) -> (R, Vec<Value>) {
                     _ => vec![row(20, "2026-05-01T00:00:00Z", json!("Invoice 20"), Value::Null)],
                 } }))
             }
+            // The inbox comes first for mail 11; no mailbox holds mail 20 any more.
+            "mail.dbQuery" if sql.contains("FROM message_mailbox mm JOIN mailbox b") => {
+                assert_eq!(params["params"], json!([11, 20, 10]));
+                Ok(json!({ "rows": [{ "message_id": 11, "mailbox_id": 5 }, { "message_id": 11, "mailbox_id": 8 }, { "message_id": 10, "mailbox_id": 8 }] }))
+            }
             other => panic!("unexpected op {other}: {params}"),
         }
     })
@@ -45,10 +50,10 @@ fn the_applets_accounts_are_searched_as_search_does_and_a_row_leads_to_the_apple
     // Newest first between the accounts; every row names the calling Applet.
     let hits = groups[0]["hits"].as_array().unwrap();
     let routes: Vec<&str> = hits.iter().map(|h| h["route"].as_str().unwrap()).collect();
-    assert_eq!(routes, ["/tab/resource/res-1?mail=11", "/tab/resource/res-1?mail=20", "/tab/resource/res-1?mail=10"]);
+    assert_eq!(routes, ["/tab/resource/res-1?mail=11&account=1&mailbox=5", "/tab/resource/res-1?mail=20", "/tab/resource/res-1?mail=10&account=1&mailbox=8"]);
     assert_eq!(hits[0]["title"], "(no subject)");
     assert_eq!(hits[1], json!({
-        "id": "mail:20", "title": "Invoice 20", "subtitle": "ada@example.com · 2026-05-01T00:00:00Z", "category": "email",
+        "id": "mail:20", "title": "Invoice 20", "subtitle": "ada@example.com · 2026-05-01", "category": "email",
         "route": "/tab/resource/res-1?mail=20", "matchSnippet": "the invoice is attached", "icon": null, "score": 1.0,
         "projectId": null, "projectName": null, "resourceId": "res-1", "resourceType": "email"
     }));

@@ -1,3 +1,4 @@
+import type { LinkedMail } from "../lib/linkedMail";
 import { atom } from "jotai";
 import { uiStore } from "../../settings/desktopPreferences";
 
@@ -90,10 +91,17 @@ export const selectedThreadIdAtom = atom(
 /**
  * Show one mail by id, as a row of the page's own search result does: no
  * thread selected (so the viewer loads the single mail) and that mail
- * selected. The thread is cleared without saving, as restoring writes: a mail
- * opened from RightPlace's search is not the place the next visit returns to.
+ * selected, in the account and mailbox that hold it. Nothing is saved, as
+ * restoring writes: a mail opened from RightPlace's search is not the place
+ * the next visit returns to. An account the Applet does not hold is not shown.
  */
-export const openLinkedMailAtom = atom(null, (_get, set, messageId: number) => {
+export const openLinkedMailAtom = atom(null, (get, set, { messageId, place }: LinkedMail) => {
+  if (place && get(boundAccountIdsAtom).includes(place.accountId)) {
+    set(_selectedAccountIdBase, place.accountId);
+    set(_selectedMailboxIdBase, place.mailboxId);
+  }
+  set(emailOverviewActiveAtom, false);
+  set(emailErrorsActiveAtom, false);
   set(_selectedThreadIdBase, null);
   set(selectedMessageIdAtom, messageId);
 });

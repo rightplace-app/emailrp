@@ -12,6 +12,7 @@ import { useEmailStore } from "./stores/emailStore";
 
 import {
   selectedAccountIdAtom,
+  selectedMessageIdAtom,
   selectedThreadIdAtom,
   boundAccountIdsAtom,
   emailOverviewActiveAtom,
@@ -97,6 +98,9 @@ export default function MessagesPage() {
   const [narrow, setNarrow] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
   const selectedThreadId = useAtomValue(selectedThreadIdAtom);
+  const selectedMessageId = useAtomValue(selectedMessageIdAtom);
+  // What the viewer shows: a conversation, or one mail of a search result.
+  const shown = selectedThreadId != null ? `thread:${selectedThreadId}` : selectedMessageId != null ? `mail:${selectedMessageId}` : null;
   useEffect(() => {
     const el = bodyRef.current;
     if (!el) return;
@@ -112,12 +116,12 @@ export default function MessagesPage() {
   }, [mailboxColumnWidth, listMin]);
   const openReading = useCallback(() => setReadingOpen(true), []);
   // A message picked in the list opens it; a cleared selection returns to the list.
-  const lastThreadRef = useRef(selectedThreadId);
+  const lastShownRef = useRef(shown);
   useEffect(() => {
-    if (selectedThreadId === lastThreadRef.current) return;
-    lastThreadRef.current = selectedThreadId;
-    setReadingOpen(selectedThreadId != null);
-  }, [selectedThreadId]);
+    if (shown === lastShownRef.current) return;
+    lastShownRef.current = shown;
+    setReadingOpen(shown != null);
+  }, [shown]);
 
   const table = (
     <Suspense fallback={<div className="page-messages__table-loading h-full" />}>
@@ -163,7 +167,7 @@ export default function MessagesPage() {
         </Suspense>
       ) : narrow ? (
         <>
-          {readingOpen && selectedThreadId != null ? (
+          {readingOpen && shown != null ? (
             <div className="page-messages__narrow-reading flex flex-col flex-1 min-w-0">
               <div
                 className="page-messages__narrow-reading-header flex items-center px-2 shrink-0 border-b-[0.5px] border-border"
@@ -217,7 +221,7 @@ export default function MessagesPage() {
               <Pencil size={16} />
             </button>
           </div>
-          {readingOpen && selectedThreadId != null && (
+          {readingOpen && shown != null && (
             <div
               className="page-messages__table-pane relative flex shrink-0 flex-col border-l-[0.5px] border-border"
               style={{ width: tablePaneWidth, maxWidth: `calc(100% - ${mailboxColumnWidth + TABLE_MIN}px)` }}
