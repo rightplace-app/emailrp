@@ -9,13 +9,19 @@
 // Every mount has its own jotai store, so two open Email Applets never share a
 // selection.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Provider, createStore } from "jotai";
+import { Provider, createStore, useAtomValue, useSetAtom } from "jotai";
 import { Loader2, Mail, Plus } from "lucide-react";
 import { useConfirm } from "@rightplace/ui";
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
 import { callMethod } from "./lib/host";
 import { useEmailStore, type Account } from "./stores/emailStore";
-import { bindSelectionAtom, setBoundAccountsAtom } from "./stores/emailAtoms";
+import {
+  bindSelectionAtom,
+  openLinkedMailAtom,
+  selectedMailboxIdAtom,
+  setBoundAccountsAtom,
+} from "./stores/emailAtoms";
+import { linkedMail } from "./lib/linkedMail";
 import EmailAppletPage from "./EmailAppletPage";
 import AddEmailModal from "./AddEmailModal";
 import type { Method } from "./ConnectEmailAccount";
