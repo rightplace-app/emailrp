@@ -1,6 +1,6 @@
 {
   "appletId": "@rightplace/email",
-  "current": "0.3.15",
+  "current": "0.3.16",
   "packageId": "rightplace.email",
   "schema": 1,
   "versions": {
@@ -146,6 +146,19 @@
       "sha256": "a119f51ca6bdeaa7391c5113a22c58985935852bae09d0c6c1617dee03fdd366",
       "signed": true,
       "size": 909083
+    },
+    "0.3.16": {
+      "commit": "f25d4db3f5b68e3d2f5e028e43bcaec91ffe5c05",
+      "crateSet": "1.93.0-2",
+      "file": "0.3.16/rightplace.email-0.3.16.rpbundle.zip",
+      "kit": {
+        "digest": "b2c37d6cc5fa38c7106fef094eacac42277da5e77dbaa09eb6b53db12b1c49a3",
+        "version": "0.1.0"
+      },
+      "minHostVersion": "1.0.0-rc.20",
+      "sha256": "c528aeead369899aefab5296196682a164ea52174e5bf98749b9167e4e0dcfb2",
+      "signed": true,
+      "size": 915423
     },
     "0.3.2": {
       "commit": "20ee13ccb4f39af14d74c3f20f95d3a065c3875f",
