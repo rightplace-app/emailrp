@@ -15,6 +15,7 @@
 
 mod accounts;
 mod answer;
+mod approval;
 mod arrived;
 mod db;
 mod find;
@@ -107,6 +108,7 @@ email_methods! {
     tagMessages => tag_messages,
     untagMessages => untag_messages,
     deleteTag => delete_tag,
+    checkApproval => approval::check,
     tagsForMessages => tags_for_messages,
     listTags => list_tags,
     search => search_accounts,

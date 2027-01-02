@@ -37,7 +37,7 @@ Archive, bin, mark or tag many mails by a rule, and stop newsletters. Pass the E
 
 - Archived or binned: `move` `{ input: { messageIds, fromMailboxId, toMailboxId } }` back into the inbox (ids from `listMailboxes`; for Gmail, archived mail is in the mailbox with the role `all`).
 - Marked, starred: the opposite action with `messageIds`.
-- Tagged: `untagMessages` `{ input: { messageIds, tagId } }` (ids from `listTags`). `deleteTag` `{ input: { tagId } }` removes the tag from all mail; ask first.
+- Tagged: `untagMessages` `{ input: { messageIds, tagId } }` (ids from `listTags`). `deleteTag` `{ input: { tagId } }` removes the tag from all mail, after the person's yes (`approval_required`).
 - Leave a few seconds between two changes to the same mails.
 
 ## What is not possible here

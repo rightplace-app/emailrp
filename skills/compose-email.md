@@ -30,7 +30,7 @@ rprp call @rightplace/email.prepareDraft --resource <resourceId> --args @draft.j
 
 Show the user what `prepareDraft` returned: from, to, cc, subject, text, attachments, and every entry of `warnings`. **"Write" is not "send".** When they agree, send exactly that draft: skill `send-via-smtp`.
 
-Not to be sent now: leave it as a draft. `listDrafts` `{ accountId }` lists drafts, `deleteDraft` `{ draftId }` removes one, `openCompose` `{ accountId, mode, replyToId }` opens the composer in the app.
+Not to be sent now: leave it as a draft. `listDrafts` `{ accountId }` lists drafts, `deleteDraft` `{ draftId }` removes one after the person's yes (it answers `approval_required`; do not repeat it), `openCompose` `{ accountId, mode, replyToId }` opens the composer in the app.
 
 A mail cannot be scheduled: save the draft and make a reminder where the user keeps them (a Task with a date), or send it when they ask.
 

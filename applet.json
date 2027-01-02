@@ -832,8 +832,9 @@
       "name": "@rightplace/email.deleteTableColumn",
       "category": "views",
       "permission": "email:write",
+      "approval": "ask",
       "defaultEnabled": true,
-      "description": "Delete a column of the table view and every value in it. Cannot be undone: confirm with the user first. Mail is not changed. Returns null.",
+      "description": "Delete a column of the table view and every value in it. Cannot be undone; RightPlace asks the person when an agent calls it. Mail is not changed. Returns null.",
       "handler": "backend",
       "scope": "resource",
       "paramsSchema": {
@@ -854,7 +855,7 @@
       },
       "tags": [
         "kind:action",
-        "safety:write"
+        "safety:destructive"
       ]
     },
     {
@@ -2653,9 +2654,51 @@
       ]
     },
     {
+      "name": "@rightplace/email.checkApproval",
+      "category": "messages",
+      "permission": "email:read",
+      "approval": "check",
+      "defaultEnabled": true,
+      "description": "What a call would delete for good, for RightPlace to ask the person about.",
+      "handler": "backend",
+      "scope": "resource",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "minLength": 1
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "caller": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "method",
+          "params",
+          "caller"
+        ],
+        "additionalProperties": true
+      },
+      "returnsSchema": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
       "name": "@rightplace/email.deleteTag",
       "category": "tags",
       "permission": "email:write",
+      "approval": "ask",
       "defaultEnabled": true,
       "description": "Delete a tag of an account (`listTags`). It goes from every message that has it; the messages themselves stay.",
       "handler": "backend",
@@ -2686,7 +2729,7 @@
       },
       "tags": [
         "kind:action",
-        "safety:write"
+        "safety:destructive"
       ]
     },
     {
@@ -5178,6 +5221,7 @@
       "name": "@rightplace/email.deleteDraft",
       "category": "drafts",
       "permission": "email:write",
+      "approval": "ask",
       "defaultEnabled": true,
       "description": "Delete a saved draft by id (also removes it from the IMAP Drafts folder). Returns null.",
       "handler": "backend",
@@ -5199,15 +5243,16 @@
       },
       "tags": [
         "kind:action",
-        "safety:write"
+        "safety:destructive"
       ]
     },
     {
       "name": "@rightplace/email.deleteMessages",
       "category": "messages",
       "permission": "email:write",
+      "approval": "ask",
       "defaultEnabled": false,
-      "description": "Delete one or more messages from a mailbox for good, on the mail server too: nothing stays in Trash. DESTRUCTIVE — confirm with the user first. To put mail in Trash use `move`. Returns null.",
+      "description": "Delete one or more messages from a mailbox for good, on the mail server too: nothing stays in Trash. RightPlace asks the person each time an agent calls it. To put mail in Trash use `move`. Returns null.",
       "handler": "backend",
       "scope": "resource",
       "paramsSchema": {
@@ -5235,7 +5280,7 @@
       },
       "tags": [
         "kind:action",
-        "safety:write"
+        "safety:destructive"
       ]
     },
     {

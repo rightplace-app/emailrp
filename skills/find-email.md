@@ -35,7 +35,7 @@ The right ones are not among those read: `readMessages` `{ messageIds: [...] }`,
 - **Gmail's own syntax** (`OR`, `-word`, `"exact phrase"`, `filename:pdf`, `larger:5M`): `searchServer` `{ query, accountId? }`.
 - **A mailbox as a table**, with sorting, a total, tags and the user's own columns: `listTable` `{ mailbox?, filters?, sort?, search?, limit?, offset? }`.
   - `filters`: `[{ columnId, value }]`: `from`, `to`, `cc`, `subject` (part of the text); `date` (`2026-12-01~2026-12-31`); `messages` (`gte:5`); `status` (`Unread` | `Read`); `pinned` (`Pinned` | `Not pinned`); `attachments` (`With attachment` | `No attachment`); `tags` (`name|name`).
-  - The user's columns: `listTableColumns` gives their ids; filter and sort by the id, values are in `values[id]`. Set one with `setTableValue` `{ threadId, columnId, value }`, add one with `saveTableColumn`. `deleteTableColumn` deletes every value in it: confirm first. None of these changes mail.
+  - The user's columns: `listTableColumns` gives their ids; filter and sort by the id, values are in `values[id]`. Set one with `setTableValue` `{ threadId, columnId, value }`, add one with `saveTableColumn`. `deleteTableColumn` deletes every value in it; RightPlace asks the person first (`approval_required`). None of these changes mail.
 
 ## Other mail skills
 

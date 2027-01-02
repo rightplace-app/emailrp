@@ -220,6 +220,12 @@ fn custom_columns_hold_filter_and_sort_values() {
     assert_eq!((renamed["type"].clone(), renamed["options"].clone()), (json!("select"), json!(["Todo", "Done"])));
     let bad = handler("setTableValue").unwrap()(&ctx, json!({ "threadId": 10, "columnId": amount, "value": "many" })).unwrap_err();
     assert_eq!(bad.code.as_deref(), Some(table::INVALID_VALUE));
+    let ask = |id: &str| call(&ctx, "checkApproval", json!({ "method": "@rightplace/email.deleteTableColumn", "params": { "id": id }, "caller": { "kind": "agent" } }));
+    let asked = ask(stage);
+    assert_eq!((asked["title"].as_str(), asked["items"][0].as_str()), (Some("Delete the column \"Phase\" and its values"), Some("Values in it: 1. The mail stays.")));
+    set(12, stage, json!("Todo"));
+    assert_ne!(ask(stage)["state"], asked["state"]);
+    assert_eq!(ask("c_none")["answer"], "refuse");
     call(&ctx, "deleteTableColumn", json!({ "id": stage }));
     assert_eq!(call(&ctx, "listTableColumns", json!({})).as_array().unwrap().len(), 2);
 }

@@ -420,3 +420,35 @@ fn many_long_links_stay_within_one_answer() {
         assert!(kept >= 5 && kept + gone == 40, "{kept} {gone}");
     }
 }
+
+#[test]
+fn what_is_deleted_for_good_is_shown_to_the_person_first() {
+    let (ctx, calls) = applet("INSERT INTO draft (id, account_id, subject, to_addresses) VALUES (60, 1, 'Offer', '[\"ann@example.net\"]'), (90, 9, 'Not ours', NULL);
+INSERT INTO draft_attachment (id, draft_id, filename) VALUES (8, 60, 'price.pdf');");
+    let ask = |verb: &str, params: Value| call(&ctx, "checkApproval", json!({ "method": format!("{APPLET_ID}.{verb}"), "params": params, "caller": { "kind": "agent" } }));
+    let mail = ask("deleteMessages", json!({ "messageIds": [110, 100, 100], "mailboxId": 3 }));
+    assert_eq!((mail["answer"].as_str(), mail["title"].as_str(), mail["itemCount"].as_i64()), (Some("ask"), Some("Delete 2 messages for good"), Some(2)));
+    assert!(mail["items"][0].as_str().unwrap().contains("Invoice 100%"), "{mail}");
+    let draft = ask("deleteDraft", json!({ "draftId": 60 }));
+    assert_eq!(draft["items"], json!(["Offer · to ann@example.net", "Attachment: price.pdf"]));
+    let tag = ask("deleteTag", json!({ "input": { "tagId": 5 } }));
+    assert_eq!(tag["title"], "Delete the tag \"Client\"");
+    // A change after the question gives another state.
+    db::exec(&ctx, "UPDATE draft SET body_text = 'More' WHERE id = 60", vec![]).unwrap();
+    db::exec(&ctx, "DELETE FROM message_tag WHERE tag_id = 5", vec![]).unwrap();
+    assert_ne!(ask("deleteDraft", json!({ "draftId": 60 }))["state"], draft["state"]);
+    assert_ne!(ask("deleteTag", json!({ "input": { "tagId": 5 } }))["state"], tag["state"]);
+    assert_eq!(ask("deleteMessages", json!({ "messageIds": [100, 110], "mailboxId": 3 }))["state"], mail["state"]);
+    // Not there, of an account this Applet does not have, or another method: nobody is asked.
+    for (verb, params) in [
+        ("deleteMessages", json!({ "messageIds": [100], "mailboxId": 5 })),
+        ("deleteMessages", json!({ "messageIds": [900], "mailboxId": 90 })),
+        ("deleteDraft", json!({ "draftId": 90 })),
+        ("deleteDraft", json!({ "draftId": 61 })),
+        ("deleteTag", json!({ "input": { "tagId": 6 } })),
+        ("send", json!({})),
+    ] {
+        assert_eq!(ask(verb, params)["answer"], "refuse", "{verb}");
+    }
+    assert!(calls.borrow().iter().all(|(op, _)| op.starts_with("resourceDb")), "the check only reads");
+}

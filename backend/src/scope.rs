@@ -26,6 +26,8 @@ const UNSCOPED: &[&str] = &[
     "listSignatures", "accountSignatures", "createSignature", "updateSignature", "deleteSignature", "assignSignature",
     // RightPlace's search: it names no account and reads the calling Applet's own (`answer.rs`).
     "answerSearch",
+    // It applies this scope to the call it is asked about (`approval.rs`).
+    "checkApproval",
 ];
 
 /// Verbs that connect a new account. They run before the account is listed in

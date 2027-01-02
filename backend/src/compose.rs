@@ -228,7 +228,7 @@ fn summary(ctx: &Ctx, draft_id: &Value, shown: &str) -> R {
     }))
 }
 
-fn draft(ctx: &Ctx, draft_id: &Value) -> R {
+pub(crate) fn draft(ctx: &Ctx, draft_id: &Value) -> R {
     db::query(
         ctx,
         "SELECT d.id, d.account_id, a.email AS account, d.identity_id, d.in_reply_to_message_id, d.subject, d.to_addresses, d.cc_addresses, d.bcc_addresses, d.body_text, d.body_html \
@@ -240,7 +240,7 @@ FROM draft d JOIN account a ON a.id = d.account_id WHERE d.id = ?",
     .ok_or_else(|| MethodError::coded("not_found", "No such draft; it was sent or deleted."))
 }
 
-fn attachments(ctx: &Ctx, draft_id: &Value) -> Result<Vec<Value>, MethodError> {
+pub(crate) fn attachments(ctx: &Ctx, draft_id: &Value) -> Result<Vec<Value>, MethodError> {
     db::query(ctx, "SELECT id, filename, size FROM draft_attachment WHERE draft_id = ? ORDER BY id", vec![draft_id.clone()])
 }
 

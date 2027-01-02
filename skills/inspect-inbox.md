@@ -29,7 +29,7 @@ It asks the mail server in every account, so the mail is found before the app ha
 - One or a few mails: `tidyMail` `{ accountId, action, messageIds: [...], apply: true, expected: <how many> }`; `action` is `markRead`, `markUnread`, `star`, `unstar`, `archive`, `trash` or `tag` (with `tag: "name"`). The mails must be in the mailbox named (default the inbox).
 - Many mails by a rule: skill `mail-cleanup`.
 - To another folder: `move` `{ input: { messageIds, fromMailboxId, toMailboxId } }`. This also brings mail back out of Trash or into the inbox.
-- `deleteMessages` deletes for good, on the server too. Use `trash` unless the user asked for exactly that, and confirm.
+- `deleteMessages` deletes for good, on the server too. Use `trash` unless the user asked for exactly that. RightPlace asks them each time: the call answers `approval_required`, nothing is deleted yet, and after their yes RightPlace runs it. Do not repeat the call.
 
 ## Is it up to date?
 
