@@ -53,7 +53,9 @@ pub fn check(ctx: &Ctx, params: Value) -> R {
 }
 
 fn messages(ctx: &Ctx, params: &Value) -> R {
-    let mut ids: Vec<i64> = params["messageIds"].as_array().into_iter().flatten().filter_map(Value::as_i64).collect();
+    let named: Option<Vec<i64>> = params["messageIds"].as_array().into_iter().flatten().map(Value::as_i64).collect();
+    // None is passed over: the call would take it all the same.
+    let Some(mut ids) = named else { return Ok(refuse("messageIds must be whole numbers.")) };
     ids.sort_unstable();
     ids.dedup();
     if ids.len() > MOST {

@@ -443,6 +443,7 @@ INSERT INTO draft_attachment (id, draft_id, filename) VALUES (8, 60, 'price.pdf'
     for (verb, params) in [
         ("deleteMessages", json!({ "messageIds": [100], "mailboxId": 5 })),
         ("deleteMessages", json!({ "messageIds": [900], "mailboxId": 90 })),
+        ("deleteMessages", json!({ "messageIds": [100, 110.0], "mailboxId": 3 })),
         ("deleteDraft", json!({ "draftId": 90 })),
         ("deleteDraft", json!({ "draftId": 61 })),
         ("deleteTag", json!({ "input": { "tagId": 6 } })),
